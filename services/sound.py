@@ -1,4 +1,5 @@
 """services/sound.py — SoundService + cache in-game tracker.gg."""
+from i18n import tr
 import os, time, threading, urllib.parse, urllib.request, urllib.error, json
 from concurrent.futures import ThreadPoolExecutor
 from config import BASE_DIR, SSL_CTX, SSL_CTX_NOVERIFY, PLAYLIST_KEY_TO_ID, RANKS, TRACKER_HEADERS
@@ -15,27 +16,22 @@ _PLAT_TO_SLUG = {
     "PS4": "psn", "XboxOne": "xbl", "Switch": "switch",
 }
 
-_INGAME_CACHE_TTL = 86400  # Cache de session long (1 jour), géré/vidé par événement de match
+_INGAME_CACHE_TTL = 86400  # Allow long sessions and clear the cache on match events.
 _ingame_fetch_lock = threading.Lock()
 _ingame_fetch_last = 0.0
-_INGAME_FETCH_GAP  = 0.0  # plus de gap forcé — parallélisation via ThreadPool
+_INGAME_FETCH_GAP  = 0.0  # The thread pool handles parallel lookups.
 _INGAME_POOL_SIZE  = 6
 _ingame_executor   = ThreadPoolExecutor(max_workers=_INGAME_POOL_SIZE)
-# Verrou du cache in-game : écrit par les workers du pool, lu (copié/itéré)
-# par le thread GUI — sans verrou, l'itération pendant une écriture lève
-# RuntimeError dans un slot Qt et fait planter l'application.
+# Protect the cache while background workers write and the GUI copies it.
 _ingame_cache_lock = threading.Lock()
 
-# PrimaryId dont une tâche est déjà soumise au pool. Sans ce garde-fou, chaque
-# players_updated (émis plusieurs fois par match) re-soumettait les joueurs
-# encore en "loading" ou en "error" : la file du ThreadPoolExecutor n'est pas
-# bornée, elle grossissait indéfiniment et noyait le thread GUI de signaux.
+# Track PrimaryIds already queued in the pool. Repeated player updates can
+# otherwise grow its unbounded work queue and overwhelm the GUI with signals.
 _ingame_inflight: set = set()
-_INGAME_ERROR_BACKOFF = 60.0  # délai avant de retenter un joueur en échec (×tentative)
-_INGAME_MAX_ATTEMPTS  = 3     # au-delà, on abandonne le joueur jusqu'au prochain match
+_INGAME_ERROR_BACKOFF = 60.0  # Delay before retrying a failed lookup.
+_INGAME_MAX_ATTEMPTS  = 3     # Stop retrying until the next game.
 
-# Notification GUI coalescée : les workers finissent en rafale et chaque emit
-# reconstruit intégralement les overlays sur le thread GUI.
+# Batch worker notifications because each signal rebuilds the GUI overlays.
 _NOTIFY_MIN_INTERVAL = 0.25
 _notify_lock  = threading.Lock()
 _notify_last  = 0.0
@@ -54,10 +50,10 @@ def _flush_notify(signals):
 
 
 def _notify_cache_updated(signals):
-    """Émet mmr_updated au plus une fois toutes les _NOTIFY_MIN_INTERVAL s.
+    """Issue mmr_updated no more than once every _NOTIFY_MIN_INTERVAL s.
 
-    Les mises à jour arrivant pendant la fenêtre sont regroupées et délivrées
-    par un unique emit différé (on ne perd donc jamais la dernière)."""
+    Updates arriving during the window are grouped together and delivered
+    by a single deferred emit (so you never lose the last one)."""
     global _notify_last, _notify_timer
     if signals is None:
         return
@@ -81,9 +77,9 @@ def _notify_cache_updated(signals):
 
 
 def _store_error(cache: dict, primary_id: str, http_code: int, permanent: bool = False):
-    """Écrit une entrée d'échec en conservant le compteur de tentatives.
+    """Writes a failure entry by keeping the attempt counter.
 
-    `permanent` : échec qui ne peut pas se résoudre en retentant (ID malformé)."""
+    `permanent`: failure that cannot be resolved by retending (malformed ID)."""
     with _ingame_cache_lock:
         old = cache.get(primary_id, {})
         attempts = _INGAME_MAX_ATTEMPTS if permanent else old.get("attempts", 0) + 1
@@ -94,20 +90,20 @@ def _store_error(cache: dict, primary_id: str, http_code: int, permanent: bool =
         }
 
 
-# Repli serveur Render : playlist textuelle → id numérique utilisé par le cache
+# Render server replica: text playlist → digital id used by cache
 _SERVER_PLAYLIST_IDS = PLAYLIST_KEY_TO_ID
 
-# Codes HTTP tracker.gg qui déclenchent le repli serveur (retenter est inutile).
+# HTTP tracker.gg codes that trigger the server fold (retrieving is useless).
 _SERVER_FALLBACK_CODES = frozenset({403, 404, 429})
 
 
 def _fetch_player_from_server(primary_id: str, cache: dict, server_fetcher, signals=None) -> bool:
-    """Repli via le serveur Render quand tracker.gg ne connaît pas le joueur.
+    """Replies via the Render server when tracker.gg does not know the player.
 
-    Le serveur ne renvoie que MMR/rang : pas de peak, pas de nombre de victoires.
-    La détection de smurf est donc inactive pour ce joueur (is_smurf=False), et
-    l'overlay TAB masque simplement le peak. Ne marche que pour les Epic IDs.
-    Retourne True si le cache a été renseigné."""
+    The server only returns MMR/rang: no peak, no number of wins.
+    Smurf detection is therefore inactive for this player (is_smurf=False),
+    and the TAB overlay simply masks the Peak. Only works for Epic IDs.
+    Return True if the cache has been filled in."""
     if server_fetcher is None or not primary_id.startswith("Epic|"):
         return False
     parts = primary_id.split("|")
@@ -118,7 +114,7 @@ def _fetch_player_from_server(primary_id: str, cache: dict, server_fetcher, sign
         data = server_fetcher.fetch_sync(epic_id, "epic", user_id=epic_id)
     except Exception as e:
         if signals:
-            signals.log_event.emit(f"[Repli serveur] Échec pour {epic_id}: {str(e)[:60]}")
+            signals.log_event.emit(tr('[Fallback server] Request for {id} failed: {error}', id=epic_id, error=str(e)[:60]))
         return False
 
     playlists = {}
@@ -143,19 +139,18 @@ def _fetch_player_from_server(primary_id: str, cache: dict, server_fetcher, sign
             "is_smurf": False, "attempts": 0, "timestamp": time.time(),
         }
     if signals:
-        signals.log_event.emit(f"[Repli serveur] MMR récupéré pour {epic_id} (sans peak ni smurf)")
+        signals.log_event.emit(tr('[Fallback server] Current MMR retrieved for {id}.', id=epic_id))
     return True
 
 
 def _fetch_player_for_ingame(primary_id: str, display_name: str, cache: dict,
                              smurf_enabled: bool = True, signals=None,
                              server_fetcher=None, server_first=False):
-    """Wrapper : libère systématiquement le verrou d'unicité, quelle que soit
-    la sortie de _fetch_player_for_ingame_impl (retour, exception).
+    """Release the in-flight guard when a lookup finishes, even on error.
 
-    Une exception inattendue doit repasser l'entrée en "error" : laissée en
-    "loading", elle serait ignorée par le garde de fetch_players_for_ingame et
-    le joueur n'aurait plus jamais de MMR de toute la session."""
+    Mark unexpected failures as errors so the next match can retry the lookup.
+    Entries left as "loading" would remain ineligible for retry.
+    """
     try:
         _fetch_player_for_ingame_impl(
             primary_id, display_name, cache, smurf_enabled, signals,
@@ -165,7 +160,7 @@ def _fetch_player_for_ingame(primary_id: str, display_name: str, cache: dict,
         if signals:
             try:
                 signals.log_event.emit(
-                    f"[MMR in-game] Erreur inattendue pour {display_name}: {type(e).__name__}: {str(e)[:60]}")
+                    tr('[In-game MMR] Unexpected error for {name}: {kind}: {error}', name=display_name, kind=type(e).__name__, error=str(e)[:60]))
             except Exception:
                 pass
         _notify_cache_updated(signals)
@@ -193,7 +188,7 @@ def _fetch_player_for_ingame_impl(primary_id: str, display_name: str, cache: dic
     if server_first and _fetch_player_from_server(primary_id, cache, server_fetcher, signals):
         _notify_cache_updated(signals)
         return
-    # Pas de lock global — les appels sont parallélisés par le ThreadPoolExecutor
+    # No global lock — calls are paralleled by ThreadPoolExecutor
     url = (f"https://api.tracker.gg/api/v2/rocket-league/standard/profile"
            f"/{slug}/{target}")
     _MAX_ATTEMPTS = 2
@@ -267,15 +262,15 @@ def _fetch_player_for_ingame_impl(primary_id: str, display_name: str, cache: dic
             if e.code == 429 and attempt < _MAX_ATTEMPTS:
                 time.sleep(_RETRY_WAIT * attempt)
                 continue
-            # Codes pour lesquels tracker.gg ne donnera rien de plus en retentant :
-            #   404 = Player Not Found (profil privé, pseudo changé, non indexé)
-            #   403 = bloqué par Cloudflare
-            #   429 = rate limit (tentatives déjà épuisées ci-dessus)
-            # On bascule sur le serveur BakkyTrack plutôt que de laisser [?].
+            # Codes for which tracker.gg will not give anything more by retending:
+            #   404 = Player Not Found (private profile, pseudo changed, unindexed)
+            #   403 = blocked by Cloudflare
+            #   429 = limit rate (attempts already exhausted above)
+            # Switch to the BakkyTrack server rather than leave [?].
             if e.code in _SERVER_FALLBACK_CODES:
                 if signals:
                     signals.log_event.emit(
-                        f"[tracker.gg] HTTP {e.code} pour {display_name} → repli serveur")
+                        tr('[tracker.gg] HTTP {code} for {name}. Trying the fallback server.', code=e.code, name=display_name))
                 if _fetch_player_from_server(primary_id, cache, server_fetcher, signals):
                     _notify_cache_updated(signals)
                     return
@@ -299,14 +294,14 @@ class SoundService:
         self._server_fetcher = None
 
     def _get_server_fetcher(self):
-        """Fetcher serveur Render, utilisé en repli des 404 tracker.gg.
-        Créé à la demande ; le pool de connexions est partagé au niveau classe."""
+        """Fetcher Render server, used in fold of 404 tracker.gg.
+        Created on request; the pool of connections is shared at the class level."""
         if self._server_fetcher is None:
             try:
                 from services.mmr_fetcher_rlapi import RLAPIMmrFetcher
                 self._server_fetcher = RLAPIMmrFetcher(self.config, self.signals)
             except Exception as e:
-                self.signals.log_event.emit(f"[Repli serveur] Indisponible : {str(e)[:60]}")
+                self.signals.log_event.emit(tr('[Fallback server] Unavailable: {error}', error=str(e)[:60]))
                 return None
         return self._server_fetcher
 
@@ -324,7 +319,7 @@ class SoundService:
             try:
                 path = f if os.path.isabs(f) else os.path.join(BASE_DIR, f)
                 if not os.path.exists(path):
-                    self.signals.log_event.emit(f"[Son] Fichier introuvable: {f}")
+                    self.signals.log_event.emit(tr('[Sound] File not found: {path}', path=f))
                     return
                 try:
                     if not pygame.mixer.get_init():
@@ -338,7 +333,7 @@ class SoundService:
                 ms = int(snd.get_length() * 1000) + 100
                 pygame.time.wait(min(ms, 10000))
             except Exception as e:
-                self.signals.log_event.emit(f"[Son] Erreur: {e}")
+                self.signals.log_event.emit(tr('[Sound] Error: {error}', error=e))
         threading.Thread(target=_play, daemon=True).start()
 
     def trigger_sound(self, event_key: str):
@@ -348,7 +343,7 @@ class SoundService:
         if f:
             self.play_sound(f)
         elif event_key == "developer_detected" and self.config.get("sound_volume", 100) > 0:
-            # Son Windows intégré quand aucun fichier personnalisé n'est choisi.
+            # Its built-in Windows when no custom file is selected.
             try:
                 import winsound
                 threading.Thread(target=lambda: winsound.MessageBeep(winsound.MB_ICONEXCLAMATION),
@@ -365,12 +360,12 @@ class SoundService:
             name = p.get("Name", "")
             if not pid:
                 continue
-            # Décision de fetch entièrement sous verrou : le test et la pose du
-            # marqueur "loading"/inflight doivent être atomiques, sinon deux
-            # players_updated rapprochés soumettent deux fois le même joueur.
+            # Fetch decision fully locked: the test and installation of
+            # the "loading"/inflight marker must be atomic, otherwise
+            # two close players_updateds submit twice the same player.
             with _ingame_cache_lock:
                 if pid in _ingame_inflight:
-                    continue  # tâche déjà en file ou en cours d'exécution
+                    continue  # task already in queue or in progress
                 entry = self._ingame_stats_cache.get(pid)
                 if pid == my_pid and not entry:
                     self._ingame_stats_cache[pid] = mmr_to_ingame_entry_fn()
@@ -381,11 +376,11 @@ class SoundService:
                     if status == "ok" and age < _INGAME_CACHE_TTL:
                         continue
                     if status == "loading":
-                        continue  # filet de sécurité si l'entrée survit à un clear
+                        continue  # safety net if the entry survives a clear
                     if status == "error":
                         attempts = entry.get("attempts", 1)
-                        # Un 429/403 de tracker.gg ne se résout pas en retentant
-                        # immédiatement : backoff croissant, puis abandon.
+                        # A 429/403 of tracker.gg does not resolve itself by
+                        # immediately retending: backoff growing, then abandoning.
                         if attempts >= _INGAME_MAX_ATTEMPTS:
                             continue
                         if age < _INGAME_ERROR_BACKOFF * attempts:
@@ -397,7 +392,7 @@ class SoundService:
                     "timestamp": now,
                 }
                 _ingame_inflight.add(pid)
-            # Lancement parallélisé via ThreadPoolExecutor (pas de gap de 1.2s)
+            # Parallel launch via ThreadPoolExecutor (no 1.2s gap)
             try:
                 _ingame_executor.submit(
                     _fetch_player_for_ingame,
@@ -406,10 +401,10 @@ class SoundService:
                     self.signals, server_fetcher, pid == my_pid
                 )
             except Exception:
-                # Pool arrêté (fermeture de l'app) : ne pas laisser le pid bloqué
+                # Pool stopped (app closed): do not leave the pid blocked
                 with _ingame_cache_lock:
                     _ingame_inflight.discard(pid)
-        # On ne bloque pas — les résultats arrivent de manière asynchrone
+        # We do not block — the results arrive asynchronously
 
     def refresh_own_ingame_cache(self, my_pid: str, entry: dict):
         if my_pid:
@@ -418,13 +413,12 @@ class SoundService:
 
     @property
     def ingame_stats_cache(self):
-        # Copie superficielle sous verrou : le thread GUI peut itérer/comparer
-        # le snapshot sans risque pendant que les workers écrivent le dict réel.
+        # Give the GUI a snapshot it can read while workers update the cache.
         with _ingame_cache_lock:
             return dict(self._ingame_stats_cache)
 
     def mute_system_audio(self):
-        """Thread-safe wrapper — exécute le mute dans un thread dédié."""
+        """Thread-safe wrapper — executes the mute in a dedicated thread."""
         import threading
         threading.Thread(target=self._mute_system_audio_impl, daemon=True).start()
 
@@ -452,19 +446,19 @@ class SoundService:
                 if self._saved_system_vol is None:
                     self._saved_system_vol = ("pycaw_session", muted_sessions)
                 self.signals.log_event.emit(
-                    f"[Streamer] Son RL coupé ({len(muted_sessions)} session(s))")
+                    tr('[Streamer] Rocket League muted (%n audio session(s))', n=len(muted_sessions)))
             else:
                 self.signals.log_event.emit(
-                    "[Streamer] RL non trouvé dans les sessions audio")
+                    tr('[Streamer] Rocket League was not found in the audio sessions.'))
             return
         except ImportError:
             self.signals.log_event.emit(
-                "[Streamer] pycaw absent — pip install pycaw")
+                tr('[Streamer] Install pycaw to control game audio.'))
         except Exception as e:
-            self.signals.log_event.emit(f"[Streamer] Erreur mute session RL : {e}")
+            self.signals.log_event.emit(tr('[Streamer] Could not mute Rocket League: {error}', error=e))
 
     def restore_system_audio(self):
-        """Thread-safe wrapper — exécute le restore dans un thread dédié."""
+        """Thread-safe wrapper — executes the restorer in a dedicated thread."""
         import threading
         threading.Thread(target=self._restore_system_audio_impl, daemon=True).start()
 
@@ -480,6 +474,6 @@ class SoundService:
                     try: vol.SetMute(0, None)
                     except Exception: pass
             self._saved_system_vol = None
-            self.signals.log_event.emit("[Streamer] Son RL restauré")
+            self.signals.log_event.emit(tr('[Streamer] Rocket League audio restored.'))
         except Exception as e:
-            self.signals.log_event.emit(f"[Streamer] Impossible de restaurer le son: {e}")
+            self.signals.log_event.emit(tr('[Streamer] Could not restore audio: {error}', error=e))

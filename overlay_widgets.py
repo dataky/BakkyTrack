@@ -1,7 +1,8 @@
 """
 overlay_widgets.py — Widgets overlay BakkyTrack.
-Importé par rl_tracker.py : from overlay_widgets import *
+Imported by rl_tracker.py : from overlay_widgets import *
 """
+from i18n import bind_text, message, number, percent, rank_name, refresh_on_language_change, tr, win_loss
 import os, sys, time, math, urllib.parse
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF, pyqtSignal, QUrl
 from PyQt6.QtWidgets import (
@@ -14,7 +15,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtSvg import QSvgRenderer
 
-# ── Imports centralisés (plus de duplication) ────────────────────────────────
+# ── Centralized imports (more duplication) ────────────────────────────────
 from style  import C_BG, C_BG2, C_BG3, C_BLUE, C_ORG, C_TEXT, C_MUTE, C_GREEN, C_GOLD
 from style  import card, lbl, btn, hsep
 from config import BASE_DIR
@@ -23,7 +24,7 @@ from utils  import (
     SvgBackground, ResultOverlay, SVG_BACKGROUNDS, enforce_topmost, OverlayStats,
 )
 
-# ── (supprimé — code désormais importé depuis style.py, config.py, utils.py) ──
+# ── (deleted — code now imported from style.py, config.py, utils.py) ──
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -35,12 +36,12 @@ class _GlassCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         
-        # Fond sombre avec plus de profondeur
+        # Dark background with more depth
         p.setBrush(QBrush(QColor(14, 16, 22, 230)))
         p.setPen(QPen(QColor(255, 255, 255, 18), 1))
         p.drawRoundedRect(self.rect().adjusted(0, 2, 0, 0), 10, 10)
         
-        # Dégradé subtil en arrière-plan
+        # Subtle degraded in the background
         bg_grad = QLinearGradient(0, 0, w, h)
         bg_grad.setColorAt(0.0, QColor(20, 24, 36, 60))
         bg_grad.setColorAt(0.5, QColor(10, 12, 18, 30))
@@ -49,7 +50,7 @@ class _GlassCard(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(self.rect().adjusted(2, 2, -2, -2), 10, 10)
         
-        # Barre supérieure dégradée (bleu → orange → cyan)
+        # Degraded upper bar (blue → orange → cyan)
         g = QLinearGradient(0, 0, w, 0)
         g.setColorAt(0.0, QColor("#1A8CFF"))
         g.setColorAt(0.5, QColor("#FF6B00"))
@@ -58,7 +59,7 @@ class _GlassCard(QWidget):
         p.setBrush(QBrush(g))
         p.drawRoundedRect(0, 0, w, 2, 1, 1)
         
-        # Reflet brillant en haut
+        # Shiny reflect at the top
         shine = QLinearGradient(0, 2, 0, h * 0.25)
         shine.setColorAt(0.0, QColor(255, 255, 255, 12))
         shine.setColorAt(1.0, QColor(255, 255, 255, 0))
@@ -74,9 +75,9 @@ class _CompactCard(_GlassCard):
         lay.setContentsMargins(14, 14, 14, 12)
         lay.setSpacing(6)
 
-        # ── Ligne rang : icône + texte ────────────────────────────────────
+        # ── Range line: icon + text ────────────────────────────────────
         rank_row = QHBoxLayout()
-        rank_lbl_w = QLabel("RANG")
+        rank_lbl_w = bind_text(QLabel(), message('RANK'))
         rank_lbl_w.setStyleSheet(
             f"color:{C_MUTE};font-size:9px;letter-spacing:1.2px;background:transparent;")
         self.v_rank_icon = QLabel()
@@ -94,7 +95,7 @@ class _CompactCard(_GlassCard):
         lay.addLayout(rank_row)
         lay.addWidget(hsep())
 
-        # Ligne MMR avec delta à côté
+        # MMR line with delta next door
         mmr_row = QHBoxLayout()
         mmr_lbl_w = QLabel("MMR")
         mmr_lbl_w.setStyleSheet(f"color:{C_MUTE};font-size:9px;letter-spacing:1.2px;background:transparent;")
@@ -110,18 +111,18 @@ class _CompactCard(_GlassCard):
 
         def row(lbl_txt, val_color, size=16):
             r = QHBoxLayout()
-            l = QLabel(lbl_txt)
+            l = bind_text(QLabel(), lbl_txt)
             l.setStyleSheet(f"color:{C_MUTE};font-size:9px;letter-spacing:1.2px;background:transparent;")
             v = QLabel("--")
             v.setStyleSheet(f"color:{val_color};font-size:{size}px;font-weight:700;background:transparent;")
             r.addWidget(l); r.addStretch(); r.addWidget(v)
             return r, v
 
-        r2, self.v_stk    = row("STREAK", C_GREEN)
+        r2, self.v_stk    = row(message('STREAK'), C_GREEN)
         lay.addLayout(r2);  lay.addWidget(hsep())
-        r3, self.v_wins   = row("WINS",   C_BLUE)
+        r3, self.v_wins   = row(message('WINS'),   C_BLUE)
         lay.addLayout(r3)
-        r4, self.v_losses = row("LOSSES", C_ORG)
+        r4, self.v_losses = row(message('LOSSES'), C_ORG)
         lay.addLayout(r4)
 
     def update_stats(self, d, mmr_mode="both"):
@@ -132,7 +133,6 @@ class _CompactCard(_GlassCard):
 
         # ── Rang ──────────────────────────────────────────────────────────
         tier_id   = d.get("tier_id", 0)
-        rank_name = d.get("rank", "")
         pm = get_rank_pixmap(tier_id, 30)
         if pm:
             self.v_rank_icon.setPixmap(pm)
@@ -140,7 +140,7 @@ class _CompactCard(_GlassCard):
             self.v_rank_icon.setText("?")
             self.v_rank_icon.setStyleSheet(
                 f"color:{C_MUTE};font-size:9px;background:transparent;")
-        self.v_rank_name.setText(rank_name if rank_name else "Unranked")
+        self.v_rank_name.setText(rank_name(d.get("rank")))
 
         # ── MMR + delta ───────────────────────────────────────────────────
         if mmr_mode == "delta":
@@ -154,10 +154,10 @@ class _CompactCard(_GlassCard):
                 self.v_delta.setText("--")
                 self.v_delta.setStyleSheet(f"color:{C_MUTE};font-size:18px;font-weight:700;background:transparent;")
         elif mmr_mode == "mmr":
-            self.v_mmr.setText(str(mmr) if mmr else "--")
+            self.v_mmr.setText(number(mmr) if mmr else "--")
             self.v_delta.setText("")
         else:  # both
-            self.v_mmr.setText(str(mmr) if mmr else "--")
+            self.v_mmr.setText(number(mmr) if mmr else "--")
             if chg and mmr:
                 sign = "+" if chg > 0 else ""
                 clr  = C_GREEN if chg > 0 else C_ORG
@@ -166,8 +166,8 @@ class _CompactCard(_GlassCard):
             else:
                 self.v_delta.setText("")
 
-        self.v_wins.setText(str(d.get("wins", 0)))
-        self.v_losses.setText(str(d.get("losses", 0)))
+        self.v_wins.setText(number(d.get("wins", 0)))
+        self.v_losses.setText(number(d.get("losses", 0)))
         if sv > 0:
             clr = C_GREEN if st == "win" else C_ORG
             self.v_stk.setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -178,19 +178,19 @@ class _CompactCard(_GlassCard):
 
 
 class _BannerCard(QWidget):
-    """Overlay bannière redesigné :
-    - barre de winrate verte/rouge en haut (dynamique)
+    """Overlay Resigned Banner:
+    - Dynamic green and red win rate bar at the top.
     - 4 colonnes : MMR, WIN, LOSS, STREAK
-    - coin bas-droit coupé style RL
+    - low-right corner cut RL style
     """
-    CORNER = 22   # taille de la découpe d'angle
-    BAR_H  = 6    # hauteur de la barre winrate
+    CORNER = 22   # angle cutting size
+    BAR_H  = 6    # win rate bar height
 
     def __init__(self):
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(440, 68)
-        self._winrate = 0.5   # 0.0 → 1.0, mis à jour via update_stats
+        self._winrate = 0.5   # 0.0 → 1.0, updated via update_stats
         self._vals    = {}
         self._build()
 
@@ -212,7 +212,7 @@ class _BannerCard(QWidget):
             w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(1)
 
-            lbl = QLabel(label_txt)
+            lbl = bind_text(QLabel(), label_txt)
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl.setStyleSheet(
                 "color:rgba(180,180,180,0.55);font-size:8px;"
@@ -251,7 +251,7 @@ class _BannerCard(QWidget):
             w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0,0,0,0); v.setSpacing(2)
-            lbl_w = QLabel("RANG")
+            lbl_w = bind_text(QLabel(), message('RANK'))
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(180,180,180,0.55);font-size:8px;"
@@ -267,11 +267,11 @@ class _BannerCard(QWidget):
         lay.addWidget(vsep())
         lay.addWidget(block("mmr",    "MMR",    "#00cfff", "#888888"))
         lay.addWidget(vsep())
-        lay.addWidget(block("wins",   "WIN",    "#00e676"))
+        lay.addWidget(block("wins",   message('WIN'),    "#00e676"))
         lay.addWidget(vsep())
-        lay.addWidget(block("losses", "LOSS",   "#ff3d57"))
+        lay.addWidget(block("losses", message('LOSS'),   "#ff3d57"))
         lay.addWidget(vsep())
-        lay.addWidget(block("stk",    "STREAK", "#00e676"))
+        lay.addWidget(block("stk",    message('STREAK'), "#00e676"))
 
         root.addWidget(content)
 
@@ -281,7 +281,7 @@ class _BannerCard(QWidget):
         w, h = self.width(), self.height()
         c = self.CORNER
 
-        # ── Corps principal (fond sombre avec coin coupé) ─────────────────
+        # ── Main body (dark bottom with cut corner) ─────────────────
         body = QPolygonF([
             QPointF(0,     self.BAR_H),
             QPointF(w,     self.BAR_H),
@@ -293,14 +293,14 @@ class _BannerCard(QWidget):
         p.setBrush(QBrush(QColor("#252525")))
         p.drawPolygon(body)
 
-        # ── Bordure subtile ───────────────────────────────────────────────
+        # ── Subtle border ───────────────────────────────────────────────
         pen = QPen(QColor("#383838"))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPolygon(body)
 
-        # ── Barre winrate (verte → rouge selon ratio) ─────────────────────
+        # ── Winrate bar (green → red according to ratio) ─────────────────────
         p.setPen(Qt.PenStyle.NoPen)
         win_w = max(0, min(w, int(w * self._winrate)))
 
@@ -318,7 +318,7 @@ class _BannerCard(QWidget):
             p.setBrush(QBrush(g2))
             p.drawRoundedRect(QRectF(win_w, 0, w - win_w, self.BAR_H), 2, 2)
 
-        # ── Reflet léger en haut du corps ─────────────────────────────────
+        # ── Light reflection at the top of the body ─────────────────────────────────
         shine = QLinearGradient(0, self.BAR_H, 0, self.BAR_H + 18)
         shine.setColorAt(0.0, QColor(255, 255, 255, 14))
         shine.setColorAt(1.0, QColor(255, 255, 255, 0))
@@ -336,11 +336,11 @@ class _BannerCard(QWidget):
         losses = d.get("losses", 0)
         total  = wins + losses
 
-        # Winrate pour la barre
+        # Winrate for the bar
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()   # repaint
 
-        # Icône de rang
+        # Icon of rank
         tier_id = d.get("tier_id", 0)
         if "rank_icon" in self._vals:
             pm = get_rank_pixmap(tier_id, 28)
@@ -353,10 +353,10 @@ class _BannerCard(QWidget):
                 self._vals["rank_icon"].setText("?")
 
         # MMR
-        mmr_txt = str(mmr) if mmr and mmr_mode != "delta" else ("--" if mmr_mode != "delta" else "")
+        mmr_txt = number(mmr) if mmr and mmr_mode != "delta" else ("--" if mmr_mode != "delta" else "")
         self._vals["mmr"].setText(mmr_txt)
 
-        # Delta sous MMR
+        # Delta under MMR
         if "mmr_delta" in self._vals:
             if chg and mmr:
                 sign = "+" if chg > 0 else ""
@@ -368,8 +368,8 @@ class _BannerCard(QWidget):
                 self._vals["mmr_delta"].setText("")
 
         # WIN / LOSS
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
 
         # STREAK
         if sv > 0:
@@ -384,7 +384,7 @@ class _BannerCard(QWidget):
 
 
 class _BannerClassicCard(_GlassCard):
-    """Ancienne bannière horizontale simple (440×62) — 6 blocs égaux."""
+    """Former single horizontal banner (440×62) — 6 equal blocks."""
     def __init__(self):
         super().__init__()
         self.setFixedSize(440, 62)
@@ -396,7 +396,7 @@ class _BannerClassicCard(_GlassCard):
         def block(key, lbl_txt, color):
             w = QWidget(); w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0,0,0,0); v.setSpacing(1)
-            l = QLabel(lbl_txt); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            l = bind_text(QLabel(), lbl_txt); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
             l.setStyleSheet(f"color:{C_MUTE};font-size:8px;letter-spacing:1px;background:transparent;")
             val = QLabel("--"); val.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val.setStyleSheet(f"color:{color};font-size:15px;font-weight:700;background:transparent;")
@@ -404,11 +404,11 @@ class _BannerClassicCard(_GlassCard):
             self._vals[key] = val
             return w
 
-        # Bloc rang : icône PNG au-dessus du label
+        # Range block: PNG icon above the label
         def rank_block():
             w = QWidget(); w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0,0,0,0); v.setSpacing(1)
-            l = QLabel("RANG"); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            l = bind_text(QLabel(), message('RANK')); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
             l.setStyleSheet(f"color:{C_MUTE};font-size:8px;letter-spacing:1px;background:transparent;")
             icon = QLabel(); icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
             icon.setFixedHeight(26)
@@ -426,13 +426,13 @@ class _BannerClassicCard(_GlassCard):
         lay.addWidget(vsep())
         lay.addWidget(block("mmr",    "MMR",    C_GOLD))
         lay.addWidget(vsep())
-        lay.addWidget(block("delta",  "DELTA",  C_GREEN))
+        lay.addWidget(block("delta",  message('DELTA'),  C_GREEN))
         lay.addWidget(vsep())
-        lay.addWidget(block("wins",   "WINS",   C_BLUE))
+        lay.addWidget(block("wins",   message('WINS'),   C_BLUE))
         lay.addWidget(vsep())
-        lay.addWidget(block("losses", "LOSSES", C_ORG))
+        lay.addWidget(block("losses", message('LOSSES'), C_ORG))
         lay.addWidget(vsep())
-        lay.addWidget(block("stk",    "STREAK", C_GREEN))
+        lay.addWidget(block("stk",    message('STREAK'), C_GREEN))
 
     def update_stats(self, d, mmr_mode="both"):
         mmr = d.get("mmr")
@@ -440,7 +440,7 @@ class _BannerClassicCard(_GlassCard):
         sv  = d.get("streak_val", 0)
         st  = d.get("streak_type", "")
 
-        # Icône de rang
+        # Icon of rank
         tier_id = d.get("tier_id", 0)
         pm = get_rank_pixmap(tier_id, 26)
         if "rank_icon" in self._vals:
@@ -452,7 +452,7 @@ class _BannerClassicCard(_GlassCard):
                     __import__("PyQt6.QtGui", fromlist=["QPixmap"]).QPixmap())
                 self._vals["rank_icon"].setText("?")
 
-        self._vals["mmr"].setText("" if mmr_mode == "delta" else (str(mmr) if mmr else "--"))
+        self._vals["mmr"].setText("" if mmr_mode == "delta" else (number(mmr) if mmr else "--"))
 
         if mmr_mode == "mmr":
             self._vals["delta"].setText("")
@@ -465,8 +465,8 @@ class _BannerClassicCard(_GlassCard):
             self._vals["delta"].setText("--")
             self._vals["delta"].setStyleSheet(f"color:{C_MUTE};font-size:15px;font-weight:700;background:transparent;")
 
-        self._vals["wins"].setText(str(d.get("wins", 0)))
-        self._vals["losses"].setText(str(d.get("losses", 0)))
+        self._vals["wins"].setText(number(d.get("wins", 0)))
+        self._vals["losses"].setText(number(d.get("losses", 0)))
         if sv > 0:
             clr = C_GREEN if st == "win" else C_ORG
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -477,8 +477,8 @@ class _BannerClassicCard(_GlassCard):
 
 
 class _PillCard(QWidget):
-    """Overlay pill ultra-compact : barre horizontale fine 340×36.
-    Idéal pour un stream épuré — quasi invisible, toujours lisible."""
+    """Ultra-compact Pill overlay with a thin 340×36 horizontal bar.
+    Ideal for a clean stream — almost invisible, always legible."""
 
     def __init__(self):
         super().__init__()
@@ -500,7 +500,7 @@ class _PillCard(QWidget):
             h = QHBoxLayout(w)
             h.setContentsMargins(8, 0, 8, 0)
             h.setSpacing(4)
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setStyleSheet(
                 "color:rgba(160,170,190,0.55);font-size:8px;"
                 "letter-spacing:1.5px;font-weight:600;background:transparent;")
@@ -521,23 +521,23 @@ class _PillCard(QWidget):
         lay.addWidget(dot())
         lay.addWidget(seg("delta",  "±",      "#aaaaaa"))
         lay.addWidget(dot())
-        lay.addWidget(seg("wins",   "W",      "#00e676"))
+        lay.addWidget(seg("wins",   message('W'),      "#00e676"))
         lay.addWidget(dot())
-        lay.addWidget(seg("losses", "L",      "#ff3d57"))
+        lay.addWidget(seg("losses", message('L'),      "#ff3d57"))
         lay.addWidget(dot())
-        lay.addWidget(seg("stk",    "STK",    "#00e676"))
+        lay.addWidget(seg("stk",    message('STK'),    "#00e676"))
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond en capsule semi-transparente
+        # Base in semi-transparent capsule
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(18, 20, 30, 210)))
         p.drawRoundedRect(0, 0, w, h, h // 2, h // 2)
 
-        # Liseré winrate en bas (4px)
+        # Winrate edged bottom (4px)
         win_w = max(0, min(w, int(w * self._winrate)))
         r = h // 2
         if win_w > 0:
@@ -553,7 +553,7 @@ class _PillCard(QWidget):
             p.setBrush(QBrush(g2))
             p.drawRoundedRect(QRectF(win_w, h - 3, w - win_w, 3), 2, 2)
 
-        # Contour subtil
+        # Subtle outline
         pen = QPen(QColor(60, 70, 100, 120))
         pen.setWidth(1)
         p.setPen(pen)
@@ -572,7 +572,7 @@ class _PillCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else "")
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else "")
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -582,8 +582,8 @@ class _PillCard(QWidget):
         else:
             self._vals["delta"].setText("")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -596,7 +596,7 @@ class _PillCard(QWidget):
 
 
 class _NeonCard(QWidget):
-    """Overlay neon cyberpunk : 260×140, halo coloré, bordures lumineuses."""
+    """Overlay neon cyberpunk: 260×140, colorful halo, bright borders."""
 
     def __init__(self):
         super().__init__()
@@ -620,7 +620,7 @@ class _NeonCard(QWidget):
             "font-weight:700;background:transparent;")
         root.addWidget(title)
 
-        # ── MMR grande valeur ───────────────────────────────────────────────
+        # ── MMR high value ───────────────────────────────────────────────
         mmr_row = QHBoxLayout()
         mmr_row.setSpacing(6)
         v_mmr = QLabel("--")
@@ -640,7 +640,7 @@ class _NeonCard(QWidget):
         self._vals["mmr"]   = v_mmr
         self._vals["delta"] = v_delta
 
-        # ── Séparateur ligne lumineuse ──────────────────────────────────────
+        # ── Separator light line ──────────────────────────────────────
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.HLine)
         sep.setFixedHeight(1)
@@ -662,7 +662,7 @@ class _NeonCard(QWidget):
             val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val_w.setStyleSheet(
                 f"color:{color};font-size:18px;font-weight:800;background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(150,160,180,0.5);font-size:7px;letter-spacing:2px;"
@@ -679,11 +679,11 @@ class _NeonCard(QWidget):
             s.setStyleSheet("background:rgba(0,207,255,0.18);border:none;")
             return s
 
-        cols.addWidget(col("wins",   "VICTOIRES", "#00e676"))
+        cols.addWidget(col("wins",   message('WINS'), "#00e676"))
         cols.addWidget(vsep_neon())
-        cols.addWidget(col("losses", "DÉFAITES",  "#ff3d57"))
+        cols.addWidget(col("losses", message('LOSSES'),  "#ff3d57"))
         cols.addWidget(vsep_neon())
-        cols.addWidget(col("stk",    "STREAK",    "#00e676"))
+        cols.addWidget(col("stk",    message('STREAK'),    "#00e676"))
         root.addLayout(cols)
 
     def paintEvent(self, event):
@@ -691,26 +691,26 @@ class _NeonCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond sombre quasi-opaque
+        # Nearly opaque dark background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(8, 10, 18, 230)))
         p.drawRoundedRect(0, 0, w, h, 8, 8)
 
-        # Halo cyan centré
+        # Halo cyan centered
         halo = QRadialGradient(w / 2, h * 0.35, w * 0.55)
         halo.setColorAt(0.0, QColor(0, 207, 255, 22))
         halo.setColorAt(1.0, QColor(0, 207, 255, 0))
         p.setBrush(QBrush(halo))
         p.drawRect(0, 0, w, h)
 
-        # Bordure neon cyan
+        # Cyan neon border
         pen = QPen(QColor(0, 207, 255, 80))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
 
-        # Accent de winrate en haut (liseré 3px)
+        # Winrate Accent at the top (read 3px)
         win_w = max(0, min(w, int(w * self._winrate)))
         p.setPen(Qt.PenStyle.NoPen)
         if win_w > 0:
@@ -739,7 +739,7 @@ class _NeonCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -749,8 +749,8 @@ class _NeonCard(QWidget):
         else:
             self._vals["delta"].setText("")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -763,7 +763,7 @@ class _NeonCard(QWidget):
 
 
 class _SidebarCard(QWidget):
-    """Overlay sidebar vertical : 108×260, 5 blocs empilés avec barre de winrate."""
+    """Overlay sidebar vertical: 108×260, 5 blocks stacked with winrate bar."""
 
     def __init__(self):
         super().__init__()
@@ -790,7 +790,7 @@ class _SidebarCard(QWidget):
             val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val_w.setStyleSheet(
                 f"color:{val_color};font-size:18px;font-weight:800;background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(160,170,190,0.5);font-size:7px;letter-spacing:2px;"
@@ -814,7 +814,7 @@ class _SidebarCard(QWidget):
         hdr_lay.addWidget(title)
         root.addWidget(hdr)
 
-        # ── Barre winrate ─────────────────────────────────────────────────
+        # ── Win rate bar ─────────────────────────────────────────────────
         self._wr_bar = QWidget()
         self._wr_bar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._wr_bar.setFixedHeight(4)
@@ -822,10 +822,10 @@ class _SidebarCard(QWidget):
 
         # ── Blocs stats ───────────────────────────────────────────────────
         root.addWidget(block("mmr",    "MMR",      "#00cfff", "#0a1520"))
-        root.addWidget(block("delta",  "DELTA",    "#aaaaaa", "#0e0e18"))
-        root.addWidget(block("wins",   "WINS",     "#00e676", "#071510"))
-        root.addWidget(block("losses", "LOSSES",   "#ff3d57", "#150708"))
-        root.addWidget(block("stk",    "STREAK",   "#00e676", "#071510"))
+        root.addWidget(block("delta",  message('DELTA'),    "#aaaaaa", "#0e0e18"))
+        root.addWidget(block("wins",   message('WINS'),     "#00e676", "#071510"))
+        root.addWidget(block("losses", message('LOSSES'),   "#ff3d57", "#150708"))
+        root.addWidget(block("stk",    message('STREAK'),   "#00e676", "#071510"))
         root.addStretch()
 
     def paintEvent(self, event):
@@ -833,18 +833,18 @@ class _SidebarCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond de base
+        # Background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(12, 14, 22, 225)))
         p.drawRoundedRect(0, 0, w, h, 8, 8)
 
-        # Couleur par bloc (alternance)
+        # Color per block (alternative)
         colors = [
-            QColor(0, 40, 60, 50),   # mmr – cyan teinté
+            QColor(0, 40, 60, 50),   # mmr – tinted cyan
             QColor(20, 20, 35, 40),  # delta – neutre
-            QColor(0, 60, 30, 50),   # wins – vert teinté
-            QColor(60, 10, 15, 50),  # losses – rouge teinté
-            QColor(0, 60, 30, 40),   # stk – vert teinté
+            QColor(0, 60, 30, 50),   # Wins – tinted green
+            QColor(60, 10, 15, 50),  # Losses – tinted red
+            QColor(0, 60, 30, 40),   # stk – tinted green
         ]
         block_h = 46
         y_start = 30  # header 26 + winrate bar 4
@@ -852,7 +852,7 @@ class _SidebarCard(QWidget):
             p.setBrush(QBrush(c))
             p.drawRect(QRectF(0, y_start + i * (block_h + 1), w, block_h))
 
-        # Barre winrate (4px sous le header)
+        # Winrate bar (4px under the header)
         bar_y = 26
         win_w = max(0, min(w, int(w * self._winrate)))
         if win_w > 0:
@@ -868,14 +868,14 @@ class _SidebarCard(QWidget):
             p.setBrush(QBrush(g2))
             p.drawRect(QRectF(win_w, bar_y, w - win_w, 4))
 
-        # Bordure extérieure
+        # Outer border
         pen = QPen(QColor(40, 50, 80, 140))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
 
-        # Accent bleu à gauche (4px)
+        # Blue accent on the left (4px)
         p.setPen(Qt.PenStyle.NoPen)
         g3 = QLinearGradient(0, 0, 0, h)
         g3.setColorAt(0.0, QColor("#1A8CFF"))
@@ -896,7 +896,7 @@ class _SidebarCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -908,8 +908,8 @@ class _SidebarCard(QWidget):
             self._vals["delta"].setStyleSheet(
                 "color:#555;font-size:18px;font-weight:800;background:transparent;")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -925,7 +925,7 @@ class _GaugeCard(QWidget):
     """Overlay arc de cercle — winrate en gauge, MMR au centre. 200×200."""
 
     ARC_WIDTH = 14
-    ARC_R     = 72    # rayon de l'arc
+    ARC_R     = 72    # arc radius
 
     def __init__(self):
         super().__init__()
@@ -936,7 +936,7 @@ class _GaugeCard(QWidget):
         self._build()
 
     def _build(self):
-        # Labels superposés au centre via layout absolu
+        # Label superimposed in the centre via absolute layout
         self._lbl_mmr   = QLabel("--",  self)
         self._lbl_delta = QLabel("",    self)
         self._lbl_ws    = QLabel("0W 0L", self)
@@ -976,7 +976,7 @@ class _GaugeCard(QWidget):
         w, h = self.width(), self.height()
         cx, cy = w // 2, h // 2 - 4
 
-        # Fond circulaire
+        # Circular background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(12, 14, 22, 220)))
         p.drawEllipse(QRectF(cx - 96, cy - 96, 192, 192))
@@ -985,16 +985,16 @@ class _GaugeCard(QWidget):
         lw = self.ARC_WIDTH
         rect = QRectF(cx - r, cy - r, r * 2, r * 2)
 
-        # Arc de fond (gris)
+        # Background (grey)
         pen_bg = QPen(QColor(40, 45, 60))
         pen_bg.setWidth(lw)
         pen_bg.setCapStyle(Qt.PenCapStyle.RoundCap)
         p.setPen(pen_bg)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        # Arc de 225° à -45° (bas gauche → bas droite, sens anti-horaire)
+        # Arc from 225° to -45° (left bottom → right bottom, anti-clockwise)
         p.drawArc(rect, 225 * 16, -270 * 16)
 
-        # Arc winrate vert
+        # Arc winrate green
         win_span = int(270 * self._winrate)
         if win_span > 0:
             pen_win = QPen()
@@ -1007,7 +1007,7 @@ class _GaugeCard(QWidget):
             p.setPen(pen_win)
             p.drawArc(rect, 225 * 16, -win_span * 16)
 
-        # Arc défaite rouge
+        # Arc defeat red
         loss_span = 270 - win_span
         if loss_span > 0:
             pen_loss = QPen()
@@ -1021,14 +1021,14 @@ class _GaugeCard(QWidget):
             start_angle = (225 - win_span) * 16
             p.drawArc(rect, start_angle, -loss_span * 16)
 
-        # Bordure externe douce
+        # Soft outer border
         pen_border = QPen(QColor(40, 50, 80, 100))
         pen_border.setWidth(1)
         p.setPen(pen_border)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(QRectF(cx - 96, cy - 96, 192, 192))
 
-        # Halo intérieur
+        # Interior Halo
         halo = QRadialGradient(cx, cy, 58)
         halo.setColorAt(0.0, QColor(0, 207, 255, 18))
         halo.setColorAt(1.0, QColor(0, 0, 0, 0))
@@ -1049,7 +1049,7 @@ class _GaugeCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._lbl_mmr.setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._lbl_mmr.setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -1058,10 +1058,11 @@ class _GaugeCard(QWidget):
                 f"color:{clr};font-size:13px;font-weight:700;background:transparent;")
         else:
             self._lbl_delta.setText("")
-        self._lbl_ws.setText(f"{wins}W  {losses}L")
+        self._lbl_ws.setText(win_loss(wins, losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
-            self._lbl_stk.setText(f"{'+'if st=='win'else'-'}{sv} STK")
+            signed = ("+" if st == "win" else "−") + number(sv)
+            self._lbl_stk.setText(tr("{count} STK", count=signed))
             self._lbl_stk.setStyleSheet(
                 f"color:{clr};font-size:12px;font-weight:700;background:transparent;")
         else:
@@ -1069,7 +1070,7 @@ class _GaugeCard(QWidget):
 
 
 class _TickerCard(QWidget):
-    """Overlay ticker TV — bande défilante 640×26, style chaîne sportive."""
+    """Overlay sticker TV — 640×26 scrolling tape, sports channel style."""
 
     SPEED_PX = 1   # pixels par frame
 
@@ -1077,7 +1078,7 @@ class _TickerCard(QWidget):
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(640, 26)
-        self._text      = "MMR: --   |   0W  0L   |   STREAK: --   |   WIN RATE: --%"
+        self._text      = ""
         self._text_prev = ""
         self._offset    = 0
         self._fm_w      = 0
@@ -1085,7 +1086,7 @@ class _TickerCard(QWidget):
         self._timer.timeout.connect(self._tick)
         self._timer.setInterval(30)
 
-        # ── Objets de paint mis en cache — évite les re-créations à 30fps ──
+        # ── Paint objects cached — avoids re-creations at 30fps ──
         self._brush_bg   = QBrush(QColor(8, 10, 18, 235))
         self._font_badge = QFont()
         self._font_badge.setPointSize(8)
@@ -1128,24 +1129,24 @@ class _TickerCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond dark (objet en cache)
+        # Dark background (cache object)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(self._brush_bg)
         p.drawRoundedRect(0, 0, w, h, 3, 3)
 
-        # Accent bleu badge "RL" (gradient recréé seulement si taille change)
+        # Accent blue badge "RL" (recreated grade only if size changes)
         g = QLinearGradient(0, 0, 56, 0)
         g.setColorAt(0.0, self._col_blue)
         g.setColorAt(1.0, self._col_blue_dk)
         p.setBrush(QBrush(g))
         p.drawRoundedRect(0, 0, 56, h, 3, 3)
 
-        # Texte "RL" (font en cache)
+        # Text "RL" (cache)
         p.setPen(self._pen_white)
         p.setFont(self._font_badge)
         p.drawText(QRectF(0, 0, 56, h), Qt.AlignmentFlag.AlignCenter, "RL")
 
-        # Séparateur vertical (pen en cache)
+        # Vertical separator (cache pen)
         p.setPen(self._pen_sep)
         p.drawLine(56, 0, 56, h)
 
@@ -1174,7 +1175,7 @@ class _TickerCard(QWidget):
 
         p.setClipping(False)
 
-        # Dégradés de fondu gauche/droite (objets en cache pour les couleurs)
+        # Left and right gradients use cached color objects.
         p.setPen(Qt.PenStyle.NoPen)
         fade_l = QLinearGradient(64, 0, 96, 0)
         fade_l.setColorAt(0.0, self._col_bg_fade)
@@ -1188,7 +1189,7 @@ class _TickerCard(QWidget):
         p.setBrush(QBrush(fade_r))
         p.drawRect(QRectF(w - 32, 0, 32, h))
 
-        # Liseré bleu en bas
+        # Blue border at the bottom
         p.setBrush(QBrush(self._col_rl_bar))
         p.drawRect(QRectF(0, h - 2, w, 2))
 
@@ -1202,9 +1203,9 @@ class _TickerCard(QWidget):
         wins = d.get("wins", 0)
         losses = d.get("losses", 0)
         total  = wins + losses
-        wr   = f"{wins / total * 100:.0f}%" if total > 0 else "--%"
+        wr   = percent(wins / total * 100) if total > 0 else "--%"
 
-        mmr_str = str(mmr) if mmr else "--"
+        mmr_str = number(mmr) if mmr else "--"
         delta_str = ""
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
@@ -1213,15 +1214,15 @@ class _TickerCard(QWidget):
         stk_str = f"{'+'if st=='win'else'-'}{sv}" if sv > 0 else "--"
         self._text = (
             f"MMR: {mmr_str}{delta_str}"
-            f"   |   {wins}W  {losses}L"
-            f"   |   STREAK: {stk_str}"
-            f"   |   WIN RATE: {wr}"
+            f"   |   {win_loss(wins, losses)}"
+            f"   |   {tr('STREAK: {count}', count=stk_str)}"
+            f"   |   {tr('WIN RATE: {percent}', percent=wr)}"
             f"   |   "
         )
 
 
 class _GlassmorphCard(QWidget):
-    """Overlay glassmorphism — 300×110, verre dépoli avec reflet et bordure lumineuse."""
+    """Overlay glassmorphism — 300×110, frosted glass with reflection and light border."""
 
     def __init__(self):
         super().__init__()
@@ -1236,8 +1237,8 @@ class _GlassmorphCard(QWidget):
         root.setContentsMargins(20, 14, 20, 14)
         root.setSpacing(8)
 
-        # Titre
-        title = QLabel("ROCKET LEAGUE STATS")
+        # Title
+        title = bind_text(QLabel(), message('ROCKET LEAGUE STATS'))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
             "color:rgba(255,255,255,0.35);font-size:7px;letter-spacing:3px;"
@@ -1256,7 +1257,7 @@ class _GlassmorphCard(QWidget):
             val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val_w.setStyleSheet(
                 f"color:{color};font-size:20px;font-weight:800;background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(255,255,255,0.4);font-size:7px;letter-spacing:1.5px;"
@@ -1272,11 +1273,11 @@ class _GlassmorphCard(QWidget):
 
         cols.addWidget(col("mmr",    "MMR",    "rgba(255,255,255,0.95)"))
         cols.addWidget(vsep())
-        cols.addWidget(col("wins",   "W",      "#7dffb3"))
+        cols.addWidget(col("wins",   message('W'),      "#7dffb3"))
         cols.addWidget(vsep())
-        cols.addWidget(col("losses", "L",      "#ff8fa3"))
+        cols.addWidget(col("losses", message('L'),      "#ff8fa3"))
         cols.addWidget(vsep())
-        cols.addWidget(col("stk",    "STREAK", "rgba(255,255,255,0.85)"))
+        cols.addWidget(col("stk",    message('STREAK'), "rgba(255,255,255,0.85)"))
         root.addLayout(cols)
 
     def paintEvent(self, event):
@@ -1284,26 +1285,26 @@ class _GlassmorphCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond verre dépoli semi-transparent
+        # Semi-transparent frosted glass background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(255, 255, 255, 22)))
         p.drawRoundedRect(0, 0, w, h, 16, 16)
 
-        # Reflet haut (brillance)
+        # High reflection (brightness)
         shine = QLinearGradient(0, 0, 0, h * 0.5)
         shine.setColorAt(0.0, QColor(255, 255, 255, 45))
         shine.setColorAt(1.0, QColor(255, 255, 255, 0))
         p.setBrush(QBrush(shine))
         p.drawRoundedRect(0, 0, w, h // 2, 16, 16)
 
-        # Bordure lumineuse
+        # Glowing border
         pen = QPen(QColor(255, 255, 255, 60))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 16, 16)
 
-        # Barre winrate en bas
+        # Winrate bar downstairs
         bh = 3
         win_w = max(0, min(w, int(w * self._winrate)))
         p.setPen(Qt.PenStyle.NoPen)
@@ -1333,9 +1334,9 @@ class _GlassmorphCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#7dffb3" if st == "win" else "#ff8fa3"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")
@@ -1363,7 +1364,7 @@ class _ScoreboardCard(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # ── Barre top : Wins vs Losses ──────────────────────────────────────
+        # ── Top bar: wins versus losses ──────────────────────────────────────
         top = QWidget()
         top.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         top.setFixedHeight(32)
@@ -1372,11 +1373,11 @@ class _ScoreboardCard(QWidget):
         top_lay.setContentsMargins(0, 0, 0, 0)
         top_lay.setSpacing(0)
 
-        # Bloc BLUE (wins)
+        # Blue block (wins)
         blue_w = QWidget()
         blue_w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         bl = QHBoxLayout(blue_w); bl.setContentsMargins(14, 4, 8, 4)
-        lbl_b = QLabel("BLUE")
+        lbl_b = bind_text(QLabel(), message('BLUE'))
         lbl_b.setStyleSheet("color:#7ac4ff;font-size:8px;font-weight:700;letter-spacing:2px;background:transparent;")
         val_b = QLabel("0")
         val_b.setStyleSheet("color:#ffffff;font-size:16px;font-weight:900;background:transparent;")
@@ -1389,13 +1390,13 @@ class _ScoreboardCard(QWidget):
         vs.setFixedWidth(36)
         vs.setStyleSheet("color:rgba(200,210,230,0.4);font-size:9px;font-weight:700;letter-spacing:2px;background:transparent;")
 
-        # Bloc ORANGE (losses)
+        # Orange block (losses)
         org_w = QWidget()
         org_w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         ol = QHBoxLayout(org_w); ol.setContentsMargins(8, 4, 14, 4)
         val_o = QLabel("0")
         val_o.setStyleSheet("color:#ffffff;font-size:16px;font-weight:900;background:transparent;")
-        lbl_o = QLabel("ORG")
+        lbl_o = bind_text(QLabel(), message('ORANGE'))
         lbl_o.setStyleSheet("color:#ffb347;font-size:8px;font-weight:700;letter-spacing:2px;background:transparent;")
         ol.addWidget(val_o); ol.addStretch(); ol.addWidget(lbl_o)
         self._vals["losses"] = val_o
@@ -1405,13 +1406,13 @@ class _ScoreboardCard(QWidget):
         top_lay.addWidget(org_w, 1)
         root.addWidget(top)
 
-        # ── Séparateur ──────────────────────────────────────────────────────
+        # ── Separator ──────────────────────────────────────────────────────
         sep = QFrame(); sep.setFrameShape(QFrame.Shape.HLine)
         sep.setFixedHeight(1)
         sep.setStyleSheet("background:rgba(255,255,255,0.08);border:none;")
         root.addWidget(sep)
 
-        # ── Bas : MMR, DELTA, STREAK ─────────────────────────────────────
+        # ── Low: MMR, DELTA, STREAK ─────────────────────────────────────
         bot = QWidget()
         bot.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         bot_lay = QHBoxLayout(bot); bot_lay.setContentsMargins(14, 4, 14, 4)
@@ -1424,7 +1425,7 @@ class _ScoreboardCard(QWidget):
             val_w = QLabel("--")
             val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val_w.setStyleSheet(f"color:{color};font-size:15px;font-weight:800;background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet("color:rgba(160,170,190,0.45);font-size:7px;letter-spacing:1.5px;font-weight:600;background:transparent;")
             v.addWidget(val_w); v.addWidget(lbl_w)
@@ -1438,9 +1439,9 @@ class _ScoreboardCard(QWidget):
 
         bot_lay.addWidget(mini_block("mmr",   "MMR",    "#00cfff"))
         bot_lay.addWidget(vsep())
-        bot_lay.addWidget(mini_block("delta",  "DELTA",  "#aaaaaa"))
+        bot_lay.addWidget(mini_block("delta",  message('DELTA'),  "#aaaaaa"))
         bot_lay.addWidget(vsep())
-        bot_lay.addWidget(mini_block("stk",   "STREAK", "#00e676"))
+        bot_lay.addWidget(mini_block("stk",   message('STREAK'), "#00e676"))
         root.addWidget(bot)
 
     def paintEvent(self, event):
@@ -1449,28 +1450,28 @@ class _ScoreboardCard(QWidget):
         w, h = self.width(), self.height()
         wr = self._winrate
 
-        # Fond split Blue | Orange
+        # Base split Blue - Orange
         half = int(w * wr)
         p.setPen(Qt.PenStyle.NoPen)
-        # Côté bleu (wins)
+        # Blue side (wins)
         gb = QLinearGradient(0, 0, half, 0)
         gb.setColorAt(0.0, QColor(10, 40, 80, 210))
         gb.setColorAt(1.0, QColor(15, 30, 60, 180))
         p.setBrush(QBrush(gb))
         p.drawRoundedRect(QRectF(0, 0, half + 8, h), 8, 8)
 
-        # Côté orange (losses)
+        # Orange side (Losses)
         go = QLinearGradient(half, 0, w, 0)
         go.setColorAt(0.0, QColor(80, 35, 10, 180))
         go.setColorAt(1.0, QColor(100, 45, 10, 210))
         p.setBrush(QBrush(go))
         p.drawRoundedRect(QRectF(half - 8, 0, w - half + 8, h), 8, 8)
 
-        # Zone centrale neutre (bas MMR/delta/stk) — overlay
+        # Neutral central zone (low MMR/delta/stk) — overlay
         p.setBrush(QBrush(QColor(10, 12, 20, 60)))
         p.drawRoundedRect(QRectF(0, 33, w, h - 33), 0, 0)
 
-        # Bordure
+        # Border
         pen = QPen(QColor(60, 70, 100, 120))
         pen.setWidth(1)
         p.setPen(pen)
@@ -1490,9 +1491,9 @@ class _ScoreboardCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
 
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
@@ -1513,7 +1514,7 @@ class _ScoreboardCard(QWidget):
 
 
 class _HUDCard(QWidget):
-    """Overlay HUD FPS militaire — 320×130, coins découpés, lignes de scan, style ARMA/DayZ."""
+    """Military HUD FPS Overlay — 320×130, cut corners, scan lines, ARMA/DayZ. style."""
 
     CORNER = 18
 
@@ -1532,18 +1533,18 @@ class _HUDCard(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        title = QLabel("TACTICAL STATS")
+        title = bind_text(QLabel(), message('TACTICAL STATS'))
         title.setStyleSheet(
             "color:rgba(0,230,80,0.6);font-size:7px;letter-spacing:4px;"
             "font-weight:700;background:transparent;")
-        status = QLabel("● ONLINE")
+        status = bind_text(QLabel(), message('● ONLINE'))
         status.setStyleSheet(
             "color:rgba(0,230,80,0.7);font-size:7px;letter-spacing:1px;"
             "font-weight:700;background:transparent;")
         hdr.addWidget(title); hdr.addStretch(); hdr.addWidget(status)
         root.addLayout(hdr)
 
-        # Ligne scan
+        # Scan line
         scan = QFrame(); scan.setFixedHeight(1)
         scan.setStyleSheet("background:rgba(0,230,80,0.3);border:none;")
         root.addWidget(scan)
@@ -1552,7 +1553,7 @@ class _HUDCard(QWidget):
         # 2 lignes de stats
         def row_stat(key, label, color, size=18):
             r = QHBoxLayout(); r.setSpacing(6)
-            lbl_w = QLabel(f"▸  {label}")
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setStyleSheet(
                 "color:rgba(0,200,60,0.5);font-size:8px;letter-spacing:1.5px;"
                 "font-weight:600;background:transparent;")
@@ -1564,9 +1565,9 @@ class _HUDCard(QWidget):
             self._vals[key] = val_w
             return r
 
-        root.addLayout(row_stat("mmr_line", "RATING", "#00e650", 18))
-        root.addLayout(row_stat("wl_line",  "W/L",    "#b0ffb0", 13))
-        root.addLayout(row_stat("stk_line", "STREAK", "#00e650", 13))
+        root.addLayout(row_stat("mmr_line", message('▸  RATING'), "#00e650", 18))
+        root.addLayout(row_stat("wl_line",  message('▸  W/L'),    "#b0ffb0", 13))
+        root.addLayout(row_stat("stk_line", message('▸  STREAK'), "#00e650", 13))
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -1574,7 +1575,7 @@ class _HUDCard(QWidget):
         w, h = self.width(), self.height()
         c = self.CORNER
 
-        # Forme hexagonale tronquée (coins coupés en haut-gauche et bas-droite)
+        # Truncated hexagonal shape (top-left and bottom-right corners)
         body = QPolygonF([
             QPointF(c, 0),
             QPointF(w, 0),
@@ -1584,40 +1585,40 @@ class _HUDCard(QWidget):
             QPointF(0, c),
         ])
 
-        # Fond vert sombre militaire
+        # Military dark green background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(4, 16, 8, 220)))
         p.drawPolygon(body)
 
-        # Lignes de scan horizontales (effet CRT)
+        # Horizontal scanlines for the CRT effect
         p.setOpacity(0.04)
         p.setBrush(QBrush(QColor("#00e650")))
         for y in range(0, h, 4):
             p.drawRect(QRectF(0, y, w, 1))
         p.setOpacity(1.0)
 
-        # Bordure verte militaire
+        # Military-style green border
         pen = QPen(QColor(0, 200, 60, 160))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPolygon(body)
 
-        # Coins d'accent (petits L dans les angles)
+        # Clamping corners (small L in corners)
         accent = QPen(QColor(0, 230, 80, 220))
         accent.setWidth(2)
         p.setPen(accent)
         size_l = 14
-        # Haut-gauche
+        # Upper Left
         p.drawLine(c, 0, c + size_l, 0)
         p.drawLine(c, 0, c, size_l)
-        # Haut-droite
+        # High-right
         p.drawLine(w - size_l, 0, w, 0)
         p.drawLine(w, 0, w, size_l)
-        # Bas-gauche
+        # Left-hand stockings
         p.drawLine(0, h - size_l, 0, h)
         p.drawLine(0, h, size_l, h)
-        # Bas-droite
+        # Low-right
         p.drawLine(w - c, h, w - c - size_l + c, h)
         p.drawLine(w - c, h, w, h - c)
 
@@ -1633,13 +1634,13 @@ class _HUDCard(QWidget):
         total  = wins + losses
         self._winrate = (wins / total) if total > 0 else 0.5
 
-        mmr_str = str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--")
+        mmr_str = number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--")
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             mmr_str += f"  {sign}{chg}"
         self._vals["mmr_line"].setText(mmr_str)
 
-        self._vals["wl_line"].setText(f"{wins}W  /  {losses}L")
+        self._vals["wl_line"].setText(win_loss(wins, losses))
 
         if sv > 0:
             clr = "#00e650" if st == "win" else "#ff5060"
@@ -1653,7 +1654,7 @@ class _HUDCard(QWidget):
 
 
 class _VividCard(QWidget):
-    """Overlay vivid gradient — 400×78, couleurs saturées, moderne, 4 colonnes."""
+    """Overlay vivid gradient — 400×78, saturated colors, modern, 4 columns."""
 
     def __init__(self):
         super().__init__()
@@ -1668,15 +1669,15 @@ class _VividCard(QWidget):
         root.setContentsMargins(0, 4, 0, 0)
         root.setSpacing(0)
 
-        # 4 blocs colorés côte à côte
+        # 4 colorful blocks side by side
         cols = QHBoxLayout(); cols.setSpacing(2); cols.setContentsMargins(2, 0, 2, 2)
 
         block_defs = [
             ("mmr",    "MMR",    "#0a1830", "#60d0ff"),
-            ("delta",  "DELTA",  "#0a1a10", "#60ffaa"),
-            ("wins",   "WINS",   "#101a0a", "#a0ff70"),
-            ("losses", "LOSSES", "#1a0a0a", "#ff7090"),
-            ("stk",    "STREAK", "#100a1a", "#c080ff"),
+            ("delta",  message('DELTA'),  "#0a1a10", "#60ffaa"),
+            ("wins",   message('WINS'),   "#101a0a", "#a0ff70"),
+            ("losses", message('LOSSES'), "#1a0a0a", "#ff7090"),
+            ("stk",    message('STREAK'), "#100a1a", "#c080ff"),
         ]
 
         for key, label, bg_col, val_col in block_defs:
@@ -1689,7 +1690,7 @@ class _VividCard(QWidget):
             val_w.setStyleSheet(
                 f"color:{val_col};font-size:17px;font-weight:900;"
                 "background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 f"color:{val_col}80;font-size:7px;letter-spacing:1.5px;"
@@ -1701,14 +1702,14 @@ class _VividCard(QWidget):
 
         root.addLayout(cols)
 
-        # Titre ultra-fin en haut
+        # Ultra-fine title at the top
         title_row = QHBoxLayout(); title_row.setContentsMargins(6, 0, 6, 2)
-        t = QLabel("BakkyTrack  ·  RANKED")
+        t = bind_text(QLabel(), message('BakkyTrack  ·  RANKED'))
         t.setStyleSheet(
             "color:rgba(255,255,255,0.18);font-size:6px;letter-spacing:2px;"
             "font-weight:600;background:transparent;")
         title_row.addWidget(t); title_row.addStretch()
-        wr_lbl = QLabel("WR: --%")
+        wr_lbl = bind_text(QLabel(), message('WR: --%'))
         wr_lbl.setStyleSheet(
             "color:rgba(255,255,255,0.18);font-size:6px;letter-spacing:1px;"
             "font-weight:600;background:transparent;")
@@ -1721,7 +1722,7 @@ class _VividCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         p.setPen(Qt.PenStyle.NoPen)
-        # Fond global très sombre
+        # Global background very dark
         p.setBrush(QBrush(QColor(6, 8, 14, 200)))
         p.drawRoundedRect(0, 0, w, h, 8, 8)
         p.end()
@@ -1737,7 +1738,7 @@ class _VividCard(QWidget):
         wr = (wins / total * 100) if total > 0 else None
         self._winrate = (wins / total) if total > 0 else 0.5
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
 
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
@@ -1748,8 +1749,8 @@ class _VividCard(QWidget):
         else:
             self._vals["delta"].setText("--" if mmr_mode != "mmr" else "")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
 
         if sv > 0:
             clr = "#a0ff70" if st == "win" else "#ff7090"
@@ -1762,7 +1763,13 @@ class _VividCard(QWidget):
                 "color:#c080ff;font-size:17px;font-weight:900;background:transparent;")
 
         if wr is not None:
-            self._vals["wr_lbl"].setText(f"WR: {wr:.0f}%")
+            label = self._vals["wr_lbl"]
+
+            def update_win_rate():
+                label.setText(tr("WR: {percent}", percent=percent(wr)))
+
+            refresh_on_language_change(label, "setText", update_win_rate)
+            update_win_rate()
 
 
 class _DragLayer(QWidget):
@@ -1845,10 +1852,10 @@ class _DragLayer(QWidget):
 
 
 def _load_overlay_plugins(instantiate=True) -> dict:
-    """Charge dynamiquement tous les plugins depuis le dossier overlays/.
-    Retourne {name: {"widget": QWidget | None, "size": (w, h)}}.
-    Le panneau de réglages lit seulement les métadonnées, sans créer une
-    deuxième copie de chaque widget overlay.
+    """Dynamically loads all plugins from the overlays/. folder.
+    Returns {name: {"widget": QWidget | None, "size": (w, h)}}.
+    The settings pane reads only metadata, without
+    creating a second copy of each overlay widget.
     """
 
     import importlib.util, glob
@@ -1873,7 +1880,7 @@ def _load_overlay_plugins(instantiate=True) -> dict:
                     "size": preset_size,
                 }
         except Exception as e:
-            print(f"[Overlay] Erreur chargement {path}: {e}")
+            print(f"[Overlay] Could not load {path}: {e}")
     return plugins
 
 
@@ -1895,7 +1902,7 @@ class OverlayWindow(QMainWindow):
         self.setCentralWidget(cont)
 
         self._stack   = QStackedWidget(cont)
-        # ── Chargement dynamique des plugins ──────────────────────────────
+        # ── Dynamic loading of plugins ──────────────────────────────
         self._plugins = _load_overlay_plugins()   # {name: {widget, size}}
         for p in self._plugins.values():
             self._stack.addWidget(p["widget"])
@@ -2047,7 +2054,7 @@ class OverlayWindow(QMainWindow):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  PLAYERS OVERLAY WINDOW  (hotkey F7 par défaut)
+#  PLAYERS OVERLAY WINDOW (default key F7)
 # ─────────────────────────────────────────────────────────────────────────────
 
 # PlayersOverlayWindow  → ui/players_overlay.py

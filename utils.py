@@ -1,8 +1,9 @@
-"""utils.py — Icônes, SVG, overlays globaux, auto-updater, VK keys, helpers partagés."""
+"""utils.py — Icons, SVG, global overlays, auto-updater, VK keys, shared helpers."""
 import os, sys, time, urllib.parse, urllib.request, urllib.error, json, hashlib, threading
 import re, webbrowser, ctypes
 from typing import Optional
 from config import BASE_DIR, SSL_CTX, SSL_CTX_NOVERIFY, PLAYLIST_ID_TO_KEY
+from i18n import tr
 
 # ── VK key map ──────────────────────────────────────────────────────────
 _VK_MAP = {
@@ -46,8 +47,8 @@ def _key_display(key_str):
     if key_str.startswith("key:"):
         return f"⌨  {key_str[4:].upper()}"
     if key_str.startswith("mouse:"):
-        labels = {"left": "Clic gauche", "right": "Clic droit",
-                  "middle": "Clic milieu", "x1": "Btn retour", "x2": "Btn avant"}
+        labels = {"left": tr("Left click"), "right": tr("Right click"),
+                  "middle": tr("Middle click"), "x1": tr("Back button"), "x2": tr("Forward button")}
         return f"🖱  {labels.get(key_str[6:], key_str[6:].upper())}"
     return f"⌨  {key_str.upper()}"
 
@@ -81,7 +82,7 @@ _QT_KEY_MAP = {
 }
 
 
-# ── Icônes de rang (cache LRU — max 64 entrées) ─────────────────────────
+# ── Range icons (LRU cover — max 64 entries) ─────────────────────────
 from functools import lru_cache
 
 _RANK_FOLDER = os.path.join(BASE_DIR, "all rank")
@@ -90,7 +91,7 @@ _RANK_FOLDER = os.path.join(BASE_DIR, "all rank")
 def get_rank_pixmap(tier_id: int, size: int = 40):
     from PyQt6.QtGui import QPixmap
     key = (tier_id, size)
-    # Cache LRU intégré via lru_cache sur une fonction interne
+    # Integrated LRU cache via lru_cache on an internal function
     return _get_rank_pixmap_impl(key)
 
 
@@ -110,7 +111,7 @@ def _get_rank_pixmap_impl(key):
     return None
 
 
-# ── Icônes de playlist (cache LRU — max 32 entrées) ─────────────────────
+# ── playlist icons (LRU cache — max 32 entries) ─────────────────────
 _PLAYLIST_FOLDER = os.path.join(BASE_DIR, "Playlist")
 
 _PLAYLIST_FILE_INDEX = {
@@ -147,7 +148,7 @@ def get_playlist_pixmap(playlist_key, size: int = 28):
 from PyQt6.QtCore import QRectF, QByteArray
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from PyQt6.QtGui import QPainter
-from PyQt6.QtSvg import QSvgRenderer  # noqa: F401 — requis explicitement pour PyInstaller
+from PyQt6.QtSvg import QSvgRenderer  # noqa: F401 — explicit import for PyInstaller
 
 THEMES_DIR = os.path.join(BASE_DIR, "themes")
 _THEME_NAMES = ["rl_classic", "victory", "defeat", "neon", "dark_minimal"]
@@ -177,14 +178,14 @@ class SvgBackground(QWidget):
         self._inner_lay = lay
 
     def set_theme(self, name: str):
-        # Les fonds décoratifs sont tous dessinés en tons sombres : en thème
-        # clair on ne les charge pas, la fenêtre est remplie avec C_BG.
+        # The decorative backgrounds are all drawn in dark shades: in clear
+        # theme they are not loaded, the window is filled with C_BG.
         from style import THEME_NAME
         data = b"" if THEME_NAME == "light" else SVG_BACKGROUNDS.get(name, b"")
         if data:
             self._renderer.load(QByteArray(data))
         else:
-            self._renderer = QSvgRenderer()   # invalide : aucun rendu
+            self._renderer = QSvgRenderer()   # invalid: no rendering
         self._bg_pixmap = None
         self.update()
 
@@ -192,8 +193,8 @@ class SvgBackground(QWidget):
         from PyQt6.QtGui import QPixmap
         from style import C_BG
         px = QPixmap(self.size())
-        # Couleur de repli sous le SVG : suit C_BG, sinon un liseré d'une autre
-        # teinte apparaît là où le thème ne couvre pas tout.
+        # Folding color under the SVG: follows C_BG, otherwise a border of
+        # another shade appears where the theme does not cover everything.
         px.fill(QColor(C_BG))
         if self._renderer.isValid():
             painter = QPainter(px)
@@ -217,20 +218,20 @@ class SvgBackground(QWidget):
         self._inner_lay.addWidget(w)
 
 
-# ── Mode capture OBS + épinglage (pin) ───────────────────────────────────
+# ── OBS capture mode + pinning (pin) ───────────────────────────────────
 def apply_obs_capture_flags(widget, title: str, obs_mode: bool, on_top: bool = True):
-    """Applique les flags fenêtre d'un overlay.
+    """Apply the window flags of an overlay.
 
-    obs_mode=True : retire Qt.Tool et BypassWindowManagerHint et donne un
-    titre à la fenêtre → elle devient visible dans la liste « Capture de
-    fenêtre » d'OBS (les tool windows en sont exclues). Contrepartie : la
-    fenêtre apparaît dans la barre des tâches / Alt-Tab.
-    obs_mode=False : flags overlay classiques (invisible pour OBS).
+    obs_mode=True: removes Qt.Tool and BypassWindowManagerHint and
+    gives a title to the window → it becomes visible in the "Window
+    Capture" list of OBS (tool windows are excluded from it).
+    Counterpart: the window appears in the task bar / Alt-Tab.
+    obs_mode=False: classic overlay flags (unseen for OBS).
 
-    on_top=True (défaut) : overlay épinglé, toujours au premier plan.
-    on_top=False : l'overlay peut passer derrière les autres fenêtres
-    (le flag StaysOnTop est retiré et enforce_topmost est neutralisé
-    pour cette fenêtre via l'attribut _pin_disabled).
+    on_top=True (default): overlay pinned, always in the foreground.
+    on_top=False: Overlay can pass behind other windows
+    (The Flag StaysOnTop is removed and enforce_topmost is
+    neutralized for this window via the _pin_disabled attribute).
     """
     from PyQt6.QtCore import Qt as _Qt
     visible = widget.isVisible()
@@ -242,28 +243,28 @@ def apply_obs_capture_flags(widget, title: str, obs_mode: bool, on_top: bool = T
         flags |= _Qt.WindowType.WindowStaysOnTopHint
     if not obs_mode:
         flags |= _Qt.WindowType.Tool | _Qt.WindowType.BypassWindowManagerHint
-    widget.setWindowFlags(flags)   # cache la fenêtre : on la ré-affiche si besoin
+    widget.setWindowFlags(flags)   # hide the window: we re-post it if necessary
     widget.move(pos)
     if visible:
         widget.show()
     if not on_top and sys.platform == "win32" and widget.isVisible():
-        # Retire immédiatement le statut TOPMOST natif (HWND_NOTOPMOST)
+        # Immediately remove native TOPMOST status (HWND_NOTOPMOST)
         try:
             ctypes.windll.user32.SetWindowPos(int(widget.winId()), -2, 0, 0, 0, 0, 0x0003)
         except Exception:
             pass
 
 
-# ── enforce_topmost (utilitaire partagé par les overlays) ────────────────
+# ── enforce_topmost (overlay shared utility) ────────────────
 def enforce_topmost(widget, clickthrough=False):
-    """Force une fenêtre Qt au-dessus de tout (y compris les jeux plein écran).
+    """Force a Qt window above everything (including full screen games).
     Si clickthrough=True, ajoute aussi le flag WS_EX_TRANSPARENT.
-    Sans effet si la fenêtre a été dé-épinglée (pin désactivé).
+    No effect if the window has been unpinned (pin deactivated).
     """
     if sys.platform != "win32" or not widget.isVisible():
         return
     if getattr(widget, "_pin_disabled", False):
-        return  # overlay dé-épinglé : ne pas re-forcer le premier plan
+        return  # unpinned overlay: do not re-strengthen the foreground
     try:
         import ctypes
         hwnd = int(widget.winId())
@@ -282,10 +283,10 @@ def enforce_topmost(widget, clickthrough=False):
         pass
 
 
-# ── OverlayStats (helper pour les widgets overlay) ────────────────────
+# ── OverlayStats (helper for overlay widgets) ────────────────────
 class OverlayStats:
-    """Parse un dict de stats brutes en attributs typés.
-    Évite la duplication du même parsing dans 12+ widgets overlay."""
+    """Parse a dict of raw stats into typical attributes.
+    Avoid duplication of the same parsing in 12+ widgets overlay."""
     __slots__ = ('mmr', 'chg', 'sv', 'st', 'wins', 'losses', 'total', 'winrate', 'wr_pct')
 
     def __init__(self, d: dict):
@@ -305,7 +306,7 @@ class OverlayStats:
         return str(self.mmr) if self.mmr else "--"
 
     def delta_text(self, mmr_mode: str) -> tuple:
-        """Retourne (text, color) pour le delta MMR."""
+        """Returns (text, color) for the MMR delta."""
         if self.chg and mmr_mode != "mmr":
             sign = "+" if self.chg > 0 else ""
             clr  = "#00e676" if self.chg > 0 else "#ff3d57"
@@ -313,7 +314,7 @@ class OverlayStats:
         return "", None
 
     def streak_text(self) -> tuple:
-        """Retourne (text, color) pour le streak."""
+        """Returns (text, color) for the stretch."""
         if self.sv > 0:
             clr = "#00e676" if self.st == "win" else "#ff3d57"
             return f"{'+'if self.st=='win'else'-'}{self.sv}", clr
@@ -321,7 +322,7 @@ class OverlayStats:
 
 
 # ── ResultOverlay ────────────────────────────────────────────────────────
-from PyQt6.QtGui import QColor, QBrush, QPen, QLinearGradient, QFont
+from PyQt6.QtGui import QColor, QBrush, QPen, QLinearGradient, QFont, QFontMetricsF
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QTimer, QPointF
 
@@ -398,7 +399,7 @@ class ResultOverlay(QWidget):
             g.setColorAt(0.5, glow)
             g.setColorAt(1.0, QColor(0, 0, 0, 0))
             p.fillRect(self.rect(), QBrush(g))
-        text = "VICTOIRE" if is_win else "DÉFAITE"
+        text = tr("VICTORY") if is_win else tr("DEFEAT")
         p.setOpacity(self._alpha)
         p.save()
         p.translate(w / 2, h / 2); p.scale(self._scale, self._scale); p.translate(-w / 2, -h / 2)
@@ -408,17 +409,20 @@ class ResultOverlay(QWidget):
         f = QFont(); f.setPointSize(72); f.setWeight(QFont.Weight.Black)
         f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 10)
         p.setFont(f)
+        height = QFontMetricsF(f).height() + 2
+        title_rect = QRectF(0, (h - height) / 2, w, height)
+        center = Qt.AlignmentFlag.AlignCenter
         p.setPen(QColor(0, 0, 0, int(160 * self._alpha)))
-        p.drawText(QRectF(3, h/2 - 55 + 4, w, 110), Qt.AlignmentFlag.AlignHCenter, text)
+        p.drawText(title_rect.translated(3, 4), center, text)
         txt_col = QColor(color); txt_col.setAlpha(int(255 * self._alpha))
         p.setPen(txt_col)
-        p.drawText(QRectF(0, h/2 - 55, w, 110), Qt.AlignmentFlag.AlignHCenter, text)
+        p.drawText(title_rect, center, text)
         f2 = QFont(); f2.setPointSize(14); f2.setWeight(QFont.Weight.Bold)
         f2.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 5)
         p.setFont(f2)
         p.setPen(QColor(255, 255, 255, int(150 * self._alpha)))
-        sub = "BIEN JOUÉ !" if is_win else "LA PROCHAINE FOIS"
-        p.drawText(QRectF(0, h/2 + 55, w, 40), Qt.AlignmentFlag.AlignHCenter, sub)
+        sub = tr("WELL PLAYED!") if is_win else tr("BETTER LUCK NEXT TIME")
+        p.drawText(QRectF(0, title_rect.bottom() + 6, w, 40), center, sub)
         p.restore()
         border = QColor(color); border.setAlpha(int(200 * self._alpha))
         p.setPen(QPen(border, 3)); p.setBrush(Qt.BrushStyle.NoBrush)
@@ -426,7 +430,7 @@ class ResultOverlay(QWidget):
         p.end()
 
 
-# ── Auto-updater GitHub — SUPPRIMÉ (inutile avec installeur) ─────────────
+# ── Auto-updater GitHub — SUPPRISED (useless with installer) ─────────────
 
 
 # ── Estimation progression division ─────────────────────────────────────
@@ -463,11 +467,11 @@ def estimate_division_progress(tier_id: int, div_id: int, mmr: int) -> dict:
     }
 
 
-# ── Authentification compte bot (ajouté) ────────────────────────────────
-# Note PyInstaller : ajouter 'rlapi' et 'rlapi.egs' dans hiddenimports du .spec
+# ── Bot account authentication (added) ────────────────────────────────
+# Note PyInstaller: add 'rlapi' and 'rlapi.egs' in hiddenimports of .spec
 
 def extract_auth_code(text: str) -> str:
-    """Extrait un code d'autorisation Epic (32 hex) depuis un texte ou URL."""
+    """Extract an Epic authorization code (32 hex) from a text or URL."""
     if not text:
         return ""
     match = re.search(r'(?:code=|"authorizationCode"\s*:\s*")([0-9a-fA-F]{32})', text, re.IGNORECASE)
@@ -479,11 +483,9 @@ def extract_auth_code(text: str) -> str:
     return ""
 
 def open_browser_and_wait_for_code(timeout=120) -> Optional[str]:
-    """
-    Ouvre le navigateur sur la page d'authentification Epic,
-    attend que l'utilisateur se connecte et tente de capturer le code d'autorisation
-    depuis le presse‑papier ou l'URL.
-    Retourne le code (str) ou None.
+    """Open Epic's sign-in page and wait for an authorization code.
+
+    Extract the code from a copied response or URL. Return None on timeout.
     """
     from rlapi.egs import EGS
     egs = EGS()
@@ -517,25 +519,25 @@ def open_browser_and_wait_for_code(timeout=120) -> Optional[str]:
 
 def authenticate_bot_account(signals=None) -> Optional[dict]:
     """
-    Lance le flow d'authentification complet pour un compte bot Epic.
-    Retourne un dict contenant refresh_token, account_id, account_name.
-    En cas d'échec, retourne None.
+    Launches full authentication flow for an Epic bot account.
+    Returns a dict containing refresh_token, account_id, account_name.
+    If you fail, return to None.
     """
     from rlapi.egs import EGS
-    # Étape 1 : obtenir le code d'autorisation
+    # Step 1: Obtaining the Authorization Code
     code = open_browser_and_wait_for_code()
     if not code:
         if signals:
-            signals.log_event.emit("[Auth Bot] Échec : pas de code reçu.")
+            signals.log_event.emit(tr('[Bot auth] No code received.'))
         return None
 
     egs = EGS()
     try:
-        # Étape 2 : échanger le code contre un token launcher
+        # Step 2: Exchange code for a token launcher
         launcher_token = egs.authenticate_with_code(code)
-        # Étape 3 : obtenir exchange code
+        # Step 3: Get Exchange Code
         exchange_code = egs.get_exchange_code(launcher_token.access_token)
-        # Étape 4 : obtenir token EOS final
+        # Step 4: get token EOS final
         eos_token = egs.exchange_eos_token(exchange_code)
 
         result = {
@@ -544,11 +546,11 @@ def authenticate_bot_account(signals=None) -> Optional[dict]:
             "account_name": launcher_token.display_name,
         }
         if signals:
-            signals.log_event.emit(f"[Auth Bot] Connecté en tant que {launcher_token.display_name}")
+            signals.log_event.emit(tr('[Bot auth] Connected as {name}', name=launcher_token.display_name))
         return result
     except Exception as e:
         if signals:
-            signals.log_event.emit(f"[Auth Bot] Erreur : {e}")
+            signals.log_event.emit(tr('[Bot auth] Error: {error}', error=e))
         return None
     finally:
         egs.close()

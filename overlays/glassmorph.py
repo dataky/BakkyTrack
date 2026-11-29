@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -55,7 +56,7 @@ def hsep(parent=None):
     return s
 
 class _GlassmorphCard(QWidget):
-    """Overlay glassmorphism — 300×110, verre dépoli avec reflet et bordure lumineuse."""
+    """Overlay glassmorphism — 300×110, frosted glass with reflection and light border."""
 
     def __init__(self):
         super().__init__()
@@ -70,15 +71,15 @@ class _GlassmorphCard(QWidget):
         root.setContentsMargins(20, 14, 20, 14)
         root.setSpacing(8)
 
-        # Titre
-        title = QLabel("ROCKET LEAGUE STATS")
+        # Title
+        title = bind_text(QLabel(), message('ROCKET LEAGUE STATS'))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
             "color:rgba(255,255,255,0.35);font-size:7px;letter-spacing:3px;"
             "font-weight:700;background:transparent;")
         root.addWidget(title)
 
-        # 4 colonnes (pas de colonne rang séparée)
+        # 4 columns (no separate row column)
         cols = QHBoxLayout(); cols.setSpacing(0)
 
         def col(key, label, color, with_rank=False):
@@ -87,7 +88,7 @@ class _GlassmorphCard(QWidget):
             w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(2)
 
-            # Valeur (avec icône rang optionnel en ligne)
+            # Value (with optional row icon online)
             val_cont = QWidget()
             val_cont.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             val_cont.setStyleSheet("background:transparent;")
@@ -108,7 +109,7 @@ class _GlassmorphCard(QWidget):
                 f"color:{color};font-size:20px;font-weight:800;background:transparent;")
             val_h.addWidget(val_w)
 
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(255,255,255,0.4);font-size:7px;letter-spacing:1.5px;"
@@ -124,11 +125,11 @@ class _GlassmorphCard(QWidget):
 
         cols.addWidget(col("mmr",    "MMR",    "rgba(255,255,255,0.95)", with_rank=True))
         cols.addWidget(vsep())
-        cols.addWidget(col("wins",   "W",      "#7dffb3"))
+        cols.addWidget(col("wins",   message('W'),      "#7dffb3"))
         cols.addWidget(vsep())
-        cols.addWidget(col("losses", "L",      "#ff8fa3"))
+        cols.addWidget(col("losses", message('L'),      "#ff8fa3"))
         cols.addWidget(vsep())
-        cols.addWidget(col("stk",    "STREAK", "rgba(255,255,255,0.85)"))
+        cols.addWidget(col("stk",    message('STREAK'), "rgba(255,255,255,0.85)"))
         root.addLayout(cols)
 
     def paintEvent(self, event):
@@ -188,9 +189,9 @@ class _GlassmorphCard(QWidget):
             self._rank_icon.clear()
 
         self._vals["mmr"].setText(
-            str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+            number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#7dffb3" if st == "win" else "#ff8fa3"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")

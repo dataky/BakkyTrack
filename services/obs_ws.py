@@ -1,3 +1,4 @@
+from i18n import tr
 import threading
 import time
 
@@ -14,11 +15,11 @@ class OBSWebSocketService:
         self.signals = signals
         self.client = None
 
-        # threading.Event pour la thread-safety : .set(), .clear(), .is_set(), .wait()
+        # threading.Event for thread-safety : .set(), .clear(), .is_set(), .wait()
         self._connected = threading.Event()
-        # Verrou pour protéger l'accès à self.client
+        # Lock to protect access to self.client
         self._lock = threading.Lock()
-        # Empêche plusieurs tentatives de connexion simultanées
+        # Prevents several simultaneous connection attempts
         self._connecting = threading.Event()
 
         self.signals.game_phase_changed.connect(self._on_phase_changed)
@@ -28,7 +29,7 @@ class OBSWebSocketService:
     # ──────────────────────────────────────────────
 
     def connect(self):
-        """Lance une connexion asynchrone. Sans effet si déjà connecté ou en cours."""
+        """Launches an asynchronous connection. No effect if already connected or in progress."""
         if not OBSWS_AVAILABLE or not self.config.get("obs_ws_enabled", False):
             return
         if self._connected.is_set() or self._connecting.is_set():
@@ -49,17 +50,17 @@ class OBSWebSocketService:
                 self.client = client
 
             self._connected.set()
-            self.signals.log_event.emit("[OBS] Connecté au WebSocket.")
+            self.signals.log_event.emit(tr('[OBS] WebSocket connected.'))
 
         except Exception as e:
             self._connected.clear()
-            self.signals.log_event.emit(f"[OBS] Erreur de connexion: {e}")
+            self.signals.log_event.emit(tr('[OBS] Connection failed: {error}', error=e))
 
         finally:
             self._connecting.clear()
 
     # ──────────────────────────────────────────────
-    # Déconnexion
+    # Logout
     # ──────────────────────────────────────────────
 
     def disconnect(self):
@@ -74,11 +75,11 @@ class OBSWebSocketService:
                 self.client = None
 
     # ──────────────────────────────────────────────
-    # Changement de scène
+    # Change of scene
     # ──────────────────────────────────────────────
 
     def switch_scene(self, scene_name: str):
-        """Change la scène active dans OBS (asynchrone)."""
+        """Change the active scene in OBS (asynchronous)."""
         if not self._connected.is_set():
             return
         threading.Thread(
@@ -96,20 +97,20 @@ class OBSWebSocketService:
 
         try:
             client.set_current_program_scene(scene_name)
-            self.signals.log_event.emit(f"[OBS] Scène changée: {scene_name}")
+            self.signals.log_event.emit(tr('[OBS] Switched to scene: {scene}', scene=scene_name))
         except Exception as e:
-            self.signals.log_event.emit(f"[OBS] Erreur changement scène: {e}")
+            self.signals.log_event.emit(tr('[OBS] Could not switch scenes: {error}', error=e))
             self.disconnect()
 
     # ──────────────────────────────────────────────
-    # Slot : changement de phase de jeu
+    # Slot: game phase change
     # ──────────────────────────────────────────────
 
     def _on_phase_changed(self, phase: str):
         if not self.config.get("obs_ws_enabled", False):
             return
 
-        # Tout dans un thread pour ne jamais bloquer le thread du signal Qt
+        # Everything in a thread to never block the thread of the Qt signal
         threading.Thread(
             target=self._handle_phase,
             args=(phase,),
@@ -117,12 +118,12 @@ class OBSWebSocketService:
         ).start()
 
     def _handle_phase(self, phase: str):
-        # Connexion si nécessaire, puis attente réelle (plus de sleep arbitraire)
+        # Connection if necessary, then actual expectation (more arbitrary sleep)
         if not self._connected.is_set():
             self.connect()
             connected = self._connected.wait(timeout=5)
             if not connected:
-                self.signals.log_event.emit("[OBS] Timeout: impossible de se connecter pour changer de scène.")
+                self.signals.log_event.emit(tr('[OBS] Timed out connecting to switch scenes.'))
                 return
 
         scene_key   = "obs_scene_ingame"  if phase == "ingame" else "obs_scene_outgame"

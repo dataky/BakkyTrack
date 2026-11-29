@@ -1,4 +1,5 @@
-"""Overlay plugin pour RL Tracker — Badge HUD."""
+"""Overlay plugin for RL Tracker — HUD Badge."""
+from i18n import fitted_font, message, number, tr
 import sys, os
 from PyQt6.QtCore    import Qt, QRectF, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
@@ -42,9 +43,9 @@ PAD_X = 10
 GAP   = 5
 
 BADGES = {
-    "streak": (C_ORG,   "#FFFFFF", "🔥", "STRK"),
-    "wins":   (C_GREEN, "#FFFFFF", "🏆", "WINS"),
-    "losses": (C_RED,   "#FFFFFF", "⊗",  "LOSS"),
+    "streak": (C_ORG,   "#FFFFFF", "🔥", message('STK')),
+    "wins":   (C_GREEN, "#FFFFFF", "🏆", message('WINS')),
+    "losses": (C_RED,   "#FFFFFF", "⊗",  message('LOSS')),
     "mmr":    (C_BLUE,  "#FFFFFF", "★",  "MMR"),
 }
 
@@ -58,7 +59,7 @@ def _darker(hex_color: str, factor: float = 0.55) -> QColor:
 
 
 class _BadgeRow(QWidget):
-    """Une ligne : [valeur]   [ICÔNE  LABEL]"""
+    """One line: [value] [LABEL ICON]"""
 
     def __init__(self, badge_key: str, parent=None):
         super().__init__(parent)
@@ -68,7 +69,7 @@ class _BadgeRow(QWidget):
         self._icon  = icon
         self._label = label
         self._value = "—"
-        self._rank_tier_id = None  # Pour afficher l'icône rang
+        self._rank_tier_id = None  # To display the row icon
         self.setFixedSize(ROW_W, ROW_H)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
@@ -77,7 +78,7 @@ class _BadgeRow(QWidget):
         self.update()
     
     def set_rank_tier(self, tier_id: int):
-        """Définir le tier du rang à afficher à côté de la valeur."""
+        """Set the tier of the row to be displayed next to the value."""
         self._rank_tier_id = tier_id
         self.update()
 
@@ -85,12 +86,12 @@ class _BadgeRow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # Fond de la ligne
+        # Background of the line
         p.setBrush(QBrush(QColor(18, 21, 28, 180)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(self.rect(), 6, 6)
 
-        # Icône rang (si défini) + valeur à gauche
+        # Icon row (if defined) + left
         left_offset = PAD_X
         if self._rank_tier_id is not None:
             rank_icon_size = 32
@@ -100,17 +101,19 @@ class _BadgeRow(QWidget):
                 p.drawPixmap(left_offset, icon_y, pm)
                 left_offset += rank_icon_size + 8
         
-        # Valeur à gauche
-        p.setFont(QFont("Arial", 14, QFont.Weight.Bold))
+        badge_w = 98
+        badge_x = ROW_W - badge_w - PAD_X
+
+        # Left-hand value
+        value_width = badge_x - left_offset - 4
+        p.setFont(fitted_font(QFont("Arial", 14, QFont.Weight.Bold), self._value, value_width))
         p.setPen(QColor(C_TEXT))
-        p.drawText(QRectF(left_offset, 0, 60, ROW_H),
+        p.drawText(QRectF(left_offset, 0, value_width, ROW_H),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                    self._value)
 
-        # Badge à droite
-        badge_w = 90
+        # Badge on the right
         badge_h = ROW_H - 8
-        badge_x = ROW_W - badge_w - PAD_X
         badge_y = (ROW_H - badge_h) / 2
         badge_rect = QRectF(badge_x, badge_y, badge_w, badge_h)
 
@@ -122,24 +125,25 @@ class _BadgeRow(QWidget):
         p.setPen(QPen(QColor(self._bg).lighter(150), 1))
         p.drawRoundedRect(badge_rect, 5, 5)
 
-        # Icône
+        # Icon
         p.setFont(QFont("Segoe UI Emoji", 11))
         p.setPen(QColor(self._fg))
         p.drawText(QRectF(badge_x + 6, badge_y, 22, badge_h),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                    self._icon)
 
-        # Texte du badge
-        p.setFont(QFont("Arial", 10, QFont.Weight.Bold))
+        # Text of badge
+        label = str(self._label)
+        p.setFont(fitted_font(QFont("Arial", 10, QFont.Weight.Bold), label, badge_w - 32))
         p.drawText(QRectF(badge_x + 28, badge_y, badge_w - 32, badge_h),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                   self._label)
+                   label)
 
 
 class BadgeHudCard(QWidget):
     def __init__(self):
         super().__init__()
-        # Pas de window flags ici — le widget est embarqué dans la fenêtre principale
+        # No windows flags here — the widget is embedded in the main window
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(ROW_W, ROW_H * 4 + GAP * 3 + 8)
 
@@ -163,19 +167,21 @@ class BadgeHudCard(QWidget):
         p.drawRoundedRect(self.rect(), 8, 8)
 
     def update_stats(self, d: dict, mmr_mode: str = "both"):
-        # Rang (à côté du MMR)
+        # Rank (beside the MMR)
         self._mmr.set_rank_tier(d.get("tier_id", 0))
         # Streak
         sv = d.get("streak_val", 0)
         st = d.get("streak_type", "win")
         if sv:
-            self._streak.set_value(f"+{sv}W" if st == "win" else f"-{sv}L")
+            streak = ("+" + tr("{count}W", count=number(sv)) if st == "win"
+                      else "−" + tr("{count}L", count=number(sv)))
+            self._streak.set_value(streak)
         else:
             self._streak.set_value("—")
 
         # Wins / Losses
-        self._wins.set_value(str(d.get("wins", 0)))
-        self._losses.set_value(str(d.get("losses", 0)))
+        self._wins.set_value(number(d.get("wins", 0)))
+        self._losses.set_value(number(d.get("losses", 0)))
 
         # MMR
         mmr   = d.get("mmr")
@@ -183,9 +189,9 @@ class BadgeHudCard(QWidget):
         if mmr_mode == "delta":
             self._mmr.set_value(f"{'+' if delta > 0 else ''}{delta}" if delta else "—")
         elif mmr_mode == "mmr":
-            self._mmr.set_value(str(mmr) if mmr is not None else "—")
+            self._mmr.set_value(number(mmr) if mmr is not None else "—")
         else:  # both
-            base = str(mmr) if mmr is not None else "—"
+            base = number(mmr) if mmr is not None else "—"
             self._mmr.set_value(f"{base} ({'+' if delta > 0 else ''}{delta})" if delta else base)
 
 

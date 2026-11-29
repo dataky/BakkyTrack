@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -77,7 +78,7 @@ class _CompactCard(_GlassCard):
         lay.setContentsMargins(14, 14, 14, 12)
         lay.setSpacing(6)
 
-        # Ligne MMR : [icône rang 20px] [label MMR] → [delta] [mmr value]
+        # Line MMR : [icon rank 20px] [label MMR] → [delta] [mmr value]
         mmr_row = QHBoxLayout(); mmr_row.setSpacing(6)
 
         self._rank_icon = QLabel()
@@ -107,7 +108,7 @@ class _CompactCard(_GlassCard):
 
         def row(lbl_txt, val_color, size=16):
             r = QHBoxLayout()
-            l = QLabel(lbl_txt)
+            l = bind_text(QLabel(), lbl_txt)
             l.setStyleSheet(
                 f"color:{C_MUTE};font-size:9px;letter-spacing:1.2px;background:transparent;")
             v = QLabel("--")
@@ -116,11 +117,11 @@ class _CompactCard(_GlassCard):
             r.addWidget(l); r.addStretch(); r.addWidget(v)
             return r, v
 
-        r2, self.v_stk    = row("STREAK", C_GREEN)
+        r2, self.v_stk    = row(message('STREAK'), C_GREEN)
         lay.addLayout(r2); lay.addWidget(hsep())
-        r3, self.v_wins   = row("WINS",   C_BLUE)
+        r3, self.v_wins   = row(message('WINS'),   C_BLUE)
         lay.addLayout(r3)
-        r4, self.v_losses = row("LOSSES", C_ORG)
+        r4, self.v_losses = row(message('LOSSES'), C_ORG)
         lay.addLayout(r4)
 
     def update_stats(self, d, mmr_mode="both"):
@@ -148,10 +149,10 @@ class _CompactCard(_GlassCard):
                 self.v_delta.setStyleSheet(
                     f"color:{C_MUTE};font-size:18px;font-weight:700;background:transparent;")
         elif mmr_mode == "mmr":
-            self.v_mmr.setText(str(mmr) if mmr else "--")
+            self.v_mmr.setText(number(mmr) if mmr else "--")
             self.v_delta.setText("")
         else:
-            self.v_mmr.setText(str(mmr) if mmr else "--")
+            self.v_mmr.setText(number(mmr) if mmr else "--")
             if chg and mmr:
                 sign = "+" if chg > 0 else ""
                 clr  = C_GREEN if chg > 0 else C_ORG
@@ -161,8 +162,8 @@ class _CompactCard(_GlassCard):
             else:
                 self.v_delta.setText("")
 
-        self.v_wins.setText(str(d.get("wins", 0)))
-        self.v_losses.setText(str(d.get("losses", 0)))
+        self.v_wins.setText(number(d.get("wins", 0)))
+        self.v_losses.setText(number(d.get("losses", 0)))
         if sv > 0:
             clr = C_GREEN if st == "win" else C_ORG
             prefix = "🔥 " if (st == "win" and sv >= 3) else ("❄️ " if (st == "loss" and sv >= 3) else ("+" if st == "win" else "-"))

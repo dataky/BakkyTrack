@@ -1,4 +1,5 @@
 """ui/dialogs.py — KeyCaptureDialog, KeyCaptureWidget, OverlayBindDialog, BindWorker."""
+from i18n import bind_text, message, refresh_on_language_change, tr
 from PyQt6.QtCore    import Qt, QTimer, pyqtSignal, QThread
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget,
@@ -13,7 +14,7 @@ from gamepad_state import get_gamepad_state
 class KeyCaptureDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Enregistrer une touche")
+        bind_text(self, message('Capture a key'), 'setWindowTitle')
         self.setFixedSize(320, 190)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setStyleSheet(f"background:{C_BG2};border:2px solid {C_BLUE};border-radius:8px;")
@@ -25,17 +26,17 @@ class KeyCaptureDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 28, 28, 20)
         lay.setSpacing(14)
-        title = QLabel("ENREGISTRER UNE TOUCHE")
+        title = bind_text(QLabel(), message('CAPTURE A KEY'))
         title.setStyleSheet(f"color:{C_BLUE};font-size:10px;font-weight:700;"
                             f"letter-spacing:2px;background:transparent;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(title)
-        self._hint = QLabel("Appuie sur une touche clavier\nou clique un bouton souris…")
+        self._hint = bind_text(QLabel(), message('Press a key or click a mouse button…'))
         self._hint.setStyleSheet(f"color:{C_TEXT};font-size:12px;background:transparent;")
         self._hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._hint.setWordWrap(True)
         lay.addWidget(self._hint)
-        cancel_btn = btn("Annuler", bg=C_BG3, fg=C_MUTE, size=10)
+        cancel_btn = btn(message('Cancel'), bg=C_BG3, fg=C_MUTE, size=10)
         cancel_btn.clicked.connect(self.reject)
         lay.addWidget(cancel_btn)
 
@@ -43,15 +44,15 @@ class KeyCaptureDialog(QDialog):
         if not self._listening:
             return
         btn_map = {
-            Qt.MouseButton.LeftButton:   ("mouse:left",  "🖱  Clic gauche"),
-            Qt.MouseButton.RightButton:  ("mouse:right", "🖱  Clic droit"),
-            Qt.MouseButton.MiddleButton: ("mouse:middle","🖱  Clic milieu"),
-            Qt.MouseButton.BackButton:   ("mouse:x1",    "🖱  Bouton retour"),
-            Qt.MouseButton.ForwardButton:("mouse:x2",    "🖱  Bouton avant"),
+            Qt.MouseButton.LeftButton: "mouse:left",
+            Qt.MouseButton.RightButton: "mouse:right",
+            Qt.MouseButton.MiddleButton: "mouse:middle",
+            Qt.MouseButton.BackButton: "mouse:x1",
+            Qt.MouseButton.ForwardButton: "mouse:x2",
         }
         info = btn_map.get(event.button())
         if info:
-            self._captured(*info)
+            self._captured(info)
 
     def keyPressEvent(self, event):
         if not self._listening:
@@ -64,12 +65,15 @@ class KeyCaptureDialog(QDialog):
         if name is None and 0x20 <= key <= 0x7E:
             name = chr(key).lower()
         if name:
-            self._captured(f"key:{name}", f"⌨  {name.upper()}")
+            self._captured(f"key:{name}")
 
-    def _captured(self, key, label):
+    def _captured(self, key):
         self._listening = False
         self.captured_key = key
-        self._hint.setText(f"✓  {label}")
+        def update():
+            self._hint.setText(f"✓  {_key_display(key)}")
+        refresh_on_language_change(self._hint, "setText", update)
+        update()
         QTimer.singleShot(300, self.accept)
 
     def closeEvent(self, event):
@@ -88,11 +92,13 @@ class KeyCaptureWidget(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
         self._display = QLabel(_key_display(key_val))
+        refresh_on_language_change(self._display, "binding", lambda:
+                                   self._display.setText(_key_display(self._key)))
         self._display.setFixedWidth(140)
         self._display.setStyleSheet(
             f"background:{C_BG3};color:{C_TEXT};border-radius:4px;"
             f"padding:5px 9px;font-size:11px;border:none;")
-        self._rec_btn = QPushButton("🎯  Enregistrer")
+        self._rec_btn = bind_text(QPushButton(), message('🎯  Capture'))
         self._rec_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self._rec_btn.setStyleSheet(f"""
             QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:4px;
@@ -160,11 +166,11 @@ def _overlay_hotkey_display(cfg) -> str:
     if htype == "controller":
         btn = cfg.get("overlay_hotkey_controller_btn", 0)
         if btn == 0:
-            return "Désactivée"
-        return f"🎮  Bouton 0x{btn:04X}"
+            return tr("Disabled")
+        return tr("🎮  Button {code}", code=f"0x{btn:04X}")
     key = cfg.get("overlay_hotkey_key", "key:tab")
     if not key:
-        return "Désactivée"
+        return tr("Disabled")
     if key.startswith("key:"):
         return f"⌨  {key[4:].upper()}"
     return f"⌨  {key.upper()}"
@@ -173,7 +179,7 @@ def _overlay_hotkey_display(cfg) -> str:
 class OverlayBindDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Configurer la touche overlay")
+        bind_text(self, message('Configure the overlay key'), 'setWindowTitle')
         self.setFixedSize(360, 200)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setStyleSheet(
@@ -187,28 +193,27 @@ class OverlayBindDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(30, 28, 30, 22)
         lay.setSpacing(16)
-        title = QLabel("CONFIGURER LA TOUCHE OVERLAY")
+        title = bind_text(QLabel(), message('CONFIGURE THE OVERLAY KEY'))
         title.setStyleSheet(
             f"color:{C_BLUE};font-size:10px;font-weight:700;"
             f"letter-spacing:2px;background:transparent;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(title)
-        self._hint = QLabel(
-            "Appuie sur une touche clavier\nou maintiens un bouton manette…")
+        self._hint = bind_text(QLabel(), message('Press a key or hold a controller button…'))
         self._hint.setStyleSheet(
             f"color:{C_TEXT};font-size:13px;background:transparent;")
         self._hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._hint.setWordWrap(True)
         lay.addWidget(self._hint)
         row = QHBoxLayout()
-        none_btn = QPushButton("Désactiver")
+        none_btn = bind_text(QPushButton(), message('Disable'))
         none_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         none_btn.setStyleSheet(
             f"QPushButton{{background:{C_BG3};color:{C_MUTE};border:none;"
             f"border-radius:4px;padding:6px 14px;font-size:10px;font-weight:700;}}"
             f"QPushButton:hover{{color:{C_TEXT};}}")
         none_btn.clicked.connect(self._disable)
-        cancel_btn = QPushButton("Annuler")
+        cancel_btn = bind_text(QPushButton(), message('Cancel'))
         cancel_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         cancel_btn.setStyleSheet(
             f"QPushButton{{background:{C_BG3};color:{C_MUTE};border:none;"
@@ -227,7 +232,7 @@ class OverlayBindDialog(QDialog):
         self.captured_key   = ""
         self.is_controller  = False
         self.controller_btn = 0
-        self._hint.setText("✓  Overlay désactivé (aucune touche)")
+        bind_text(self._hint, message('✓  Overlay disabled (no key)'))
         QTimer.singleShot(400, self.accept)
 
     def _on_bind(self, key_str, is_ctrl, btn):
@@ -235,13 +240,13 @@ class OverlayBindDialog(QDialog):
             self.is_controller  = True
             self.controller_btn = btn
             self.captured_key   = ""
-            self._hint.setText(f"✓  🎮  Bouton manette  0x{btn:04X}")
+            bind_text(self._hint, message("✓  🎮  Controller button {code}", code=f"0x{btn:04X}"))
         else:
             self.is_controller  = False
             self.controller_btn = 0
             self.captured_key   = key_str
             label = key_str[4:].upper() if key_str.startswith("key:") else key_str
-            self._hint.setText(f"✓  ⌨  {label}")
+            bind_text(self._hint, f"✓  ⌨  {label}")
         QTimer.singleShot(400, self.accept)
 
     def done(self, result):

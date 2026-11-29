@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -55,7 +56,7 @@ def hsep(parent=None):
     return s
 
 class _BannerCard(QWidget):
-    """Overlay bannière — barre de winrate en haut, 4 colonnes : MMR (+rank), WIN, LOSS, STREAK."""
+    """Overlay banner — winrate bar at the top, 4 columns: MMR (+rank), WIN, LOSS, STREAK."""
     CORNER = 22
     BAR_H  = 6
 
@@ -87,13 +88,13 @@ class _BannerCard(QWidget):
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(1)
             v.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-            lbl_w = QLabel(label_txt)
+            lbl_w = bind_text(QLabel(), label_txt)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(180,180,180,0.55);font-size:8px;"
                 "letter-spacing:2.5px;font-weight:600;background:transparent;")
 
-            # Conteneur valeur (avec icône rang optionnel)
+            # Value container (with optional rank icon)
             val_cont = QWidget()
             val_cont.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             val_cont.setStyleSheet("background:transparent;")
@@ -141,11 +142,11 @@ class _BannerCard(QWidget):
 
         lay.addWidget(block("mmr",    "MMR",    "#00cfff", "#888888", with_rank=True))
         lay.addWidget(vsep())
-        lay.addWidget(block("wins",   "WIN",    "#00e676"))
+        lay.addWidget(block("wins",   message('WIN'),    "#00e676"))
         lay.addWidget(vsep())
-        lay.addWidget(block("losses", "LOSS",   "#ff3d57"))
+        lay.addWidget(block("losses", message('LOSS'),   "#ff3d57"))
         lay.addWidget(vsep())
-        lay.addWidget(block("stk",    "STREAK", "#00e676"))
+        lay.addWidget(block("stk",    message('STREAK'), "#00e676"))
 
         root.addWidget(content)
 
@@ -215,7 +216,7 @@ class _BannerCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
 
-        mmr_txt = str(mmr) if mmr and mmr_mode != "delta" else ("--" if mmr_mode != "delta" else "")
+        mmr_txt = number(mmr) if mmr and mmr_mode != "delta" else ("--" if mmr_mode != "delta" else "")
         self._vals["mmr"].setText(mmr_txt)
 
         if "mmr_delta" in self._vals:
@@ -228,8 +229,8 @@ class _BannerCard(QWidget):
             else:
                 self._vals["mmr_delta"].setText("")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
 
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"

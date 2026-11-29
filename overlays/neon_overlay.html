@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RL Tracker — Neon Overlay</title>
+<title data-i18n="neonTitle">Rocket League Neon Overlay</title>
+<script src="/overlay-i18n.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,7 +49,7 @@
     z-index: 999;
   }
 
-  /* ── Container principal ───────────────────────── */
+  /* ── Main container ───────────────────────── */
   #overlay {
     display: flex;
     flex-direction: column;
@@ -57,7 +58,7 @@
     width: 320px;
   }
 
-  /* ── Animation slide-in depuis la gauche ────────── */
+  /* ── Slide-in animation from the left ────────── */
   @keyframes slideIn {
     from { transform: translateX(-120%); opacity: 0; }
     to   { transform: translateX(0);    opacity: 1; }
@@ -102,7 +103,7 @@
     100% { transform: scale(1); }
   }
 
-  /* ── Card de base ──────────────────────────────── */
+  /* ── Base card ──────────────────────────────── */
   .card {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -120,7 +121,7 @@
     animation: scanMove 6s linear infinite;
   }
 
-  /* Barre de couleur gauche */
+  /* Left accent bar */
   .card::before {
     content: '';
     position: absolute;
@@ -130,7 +131,7 @@
     box-shadow: var(--glow-blue);
   }
 
-  /* ── Section rang + MMR ───────────────────────── */
+  /* ── Rank and MMR section ───────────────────────── */
   #rank-card {
     padding: 10px 14px 10px 16px;
     animation: slideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -326,7 +327,7 @@
     text-transform: uppercase;
   }
 
-  /* ── Section joueurs ──────────────────────────── */
+  /* ── Player section ──────────────────────────── */
   #players-card {
     padding: 8px 14px 8px 16px;
     animation: slideIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
@@ -368,7 +369,7 @@
   .team-blue   .player-row::before { content: '▸ '; color: var(--blue); }
   .team-orange .player-row::before { content: '▸ '; color: #FF8C00; }
 
-  /* ── Overlay résultat ─────────────────────────── */
+  /* ── Result overlay ─────────────────────────── */
   #result-banner {
     display: none;
     padding: 10px 14px 10px 16px;
@@ -418,7 +419,7 @@
   #result-banner.win  #result-mmr-change { color: var(--green); text-shadow: var(--glow-green); }
   #result-banner.loss #result-mmr-change { color: var(--red);   text-shadow: var(--glow-red); }
 
-  /* ── Dot de connexion ─────────────────────────── */
+  /* ── Connection indicator ─────────────────────────── */
   #connection-dot {
     position: fixed;
     bottom: 8px;
@@ -444,24 +445,24 @@
 <body>
 <div id="overlay">
 
-  <!-- ── Résultat victoire/défaite (temporaire) ── -->
+  <!-- ── Temporary win or loss result ── -->
   <div class="card" id="result-banner">
     <div class="result-inner">
       <div id="result-icon">🏆</div>
       <div class="result-text-block">
         <div id="result-word">VICTORY</div>
-        <div id="result-sub">Match terminé</div>
+        <div id="result-sub">Match ended</div>
       </div>
       <div id="result-mmr-change">+18</div>
     </div>
   </div>
 
-  <!-- ── Rang + MMR ── -->
+  <!-- ── Rank and MMR ── -->
   <div class="card" id="rank-card">
     <div class="rank-row">
       <img id="rank-icon" src="" alt="rank" class="loading">
       <div class="rank-info">
-        <div class="rank-label">Rang actuel</div>
+        <div class="rank-label" data-i18n="currentRank">Current rank</div>
         <div id="rank-name">—</div>
         <div class="mmr-row">
           <div id="mmr-value">—</div>
@@ -477,28 +478,28 @@
     <div class="stats-row">
       <div class="stat-block">
         <div id="wins-num" class="stat-num">0</div>
-        <div class="stat-label">Wins</div>
+        <div class="stat-label" data-i18n="wins">Wins</div>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-block">
         <div id="losses-num" class="stat-num">0</div>
-        <div class="stat-label">Losses</div>
+        <div class="stat-label" data-i18n="losses">Losses</div>
       </div>
       <div class="stat-divider"></div>
       <div class="winrate-block">
         <div id="wr-num" class="stat-num">0%</div>
-        <div class="stat-label">Win Rate</div>
+        <div class="stat-label" data-i18n="winRate">Win Rate</div>
       </div>
       <div class="stat-divider"></div>
       <div id="streak-block" class="hidden">
         <span id="streak-icon">🔥</span>
         <span id="streak-val">0</span>
-        <span id="streak-label">streak</span>
+        <span id="streak-label" data-i18n="streak">Streak</span>
       </div>
     </div>
   </div>
 
-  <!-- ── Joueurs du match ── -->
+  <!-- ── Match players ── -->
   <div class="card" id="players-card">
     <div class="players-header">⬡ Joueurs en match</div>
     <div id="players-list"></div>
@@ -506,7 +507,7 @@
 
 </div>
 
-<!-- Dot connexion -->
+<!-- Connection indicator -->
 <div id="connection-dot">
   <div id="dot" class="disconnected"></div>
   <span id="conn-label">OFFLINE</span>
@@ -516,7 +517,7 @@
   const PORT = 49124;
   const BASE = `http://localhost:${PORT}`;
 
-  // ── Éléments DOM ──────────────────────────────
+  // ── DOM elements ──────────────────────────────
   const $ = id => document.getElementById(id);
 
   // ── State ──────────────────────────────────────
@@ -530,14 +531,14 @@
 
   let resultTimer = null;
 
-  // ── Cache base64 des icônes de rang ───────────
+  // ── Base64 rank icon cache ───────────
   let rankImgCache = {};
-  let pendingTierId = null;   // tier_id reçu avant que le cache soit prêt
+  let pendingTierId = null;   // Rank ID received before the cache is ready
 
   function applyRankIcon(tier_id) {
     const src = rankImgCache[String(tier_id)];
     if (!src) {
-      // Cache pas encore prêt — on mémorise pour l'appliquer dès qu'il arrive
+      // Keep the pending rank until its icon loads
       pendingTierId = tier_id;
       return;
     }
@@ -553,14 +554,15 @@
     .then(r => r.json())
     .then(data => {
       rankImgCache = data;
-      // Applique l'icône en attente si les stats sont déjà arrivées
+      // Apply the pending icon when stats have arrived
       const tid = pendingTierId !== null ? pendingTierId : state.tier_id;
       applyRankIcon(tid);
     })
     .catch(() => {});
 
-  // ── Helpers d'animation ───────────────────────
+  // ── Animation helpers ───────────────────────
   function animateNum(el, newVal) {
+    newVal = locale.number.format(newVal);
     if (el.textContent !== String(newVal)) {
       el.classList.remove('changed');
       void el.offsetWidth;
@@ -569,14 +571,17 @@
     }
   }
 
-  // ── Mise à jour du rang ────────────────────────
+  // ── Update the rank ────────────────────────
   function updateRank(tier_id, rank_name, mmr, mmr_change) {
     applyRankIcon(tier_id);
 
-    // Nom du rang
+    // Rank name
     const nameEl = $('rank-name');
-    if (nameEl.textContent !== rank_name && rank_name) {
-      nameEl.textContent = rank_name;
+    if (rank_name) {
+      const localizedRank = locale.rank(rank_name);
+      if (nameEl.textContent !== localizedRank) {
+        nameEl.textContent = localizedRank;
+      }
     }
 
     // MMR
@@ -588,28 +593,28 @@
     // Delta MMR
     const deltaEl = $('mmr-delta');
     if (mmr_change > 0) {
-      deltaEl.textContent = `+${mmr_change}`;
+      deltaEl.textContent = `+${locale.number.format(mmr_change)}`;
       deltaEl.className = 'positive';
     } else if (mmr_change < 0) {
-      deltaEl.textContent = String(mmr_change);
+      deltaEl.textContent = locale.number.format(mmr_change);
       deltaEl.className = 'negative';
     } else {
       deltaEl.className = '';
     }
   }
 
-  // ── Mise à jour des stats ──────────────────────
+  // ── Update the stats ──────────────────────
   function updateStats(data) {
     animateNum($('wins-num'),   data.wins);
     animateNum($('losses-num'), data.losses);
-    $('wr-num').textContent = `${data.winrate}%`;
+    $('wr-num').textContent = locale.percent.format(data.winrate / 100);
 
     // Streak
     const sb = $('streak-block');
     if (data.streak_val > 1 && data.streak_type) {
       sb.className = data.streak_type === 'win' ? 'win-streak' : 'loss-streak';
       $('streak-icon').textContent = data.streak_type === 'win' ? '🔥' : '💀';
-      $('streak-val').textContent  = data.streak_val;
+      $('streak-val').textContent  = locale.number.format(data.streak_val);
       if (data.streak_val !== state.streak_val) {
         sb.style.animation = 'none';
         void sb.offsetWidth;
@@ -620,8 +625,9 @@
     }
   }
 
-  // ── Mise à jour des joueurs ────────────────────
+  // ── Update the players ────────────────────
   function updatePlayers(players) {
+    latestPlayers = players;
     const card = $('players-card');
     const list = $('players-list');
 
@@ -636,7 +642,10 @@
     const blues   = players.filter(p => p.TeamNum === 0);
     const oranges = players.filter(p => p.TeamNum === 1);
 
-    [['team-blue', '🔵 BLUE', blues], ['team-orange', '🟠 ORANGE', oranges]].forEach(([cls, label, team]) => {
+    [
+      ['team-blue', '🔵 ' + locale.get('blue', 'BLUE'), blues],
+      ['team-orange', '🟠 ' + locale.get('orange', 'ORANGE'), oranges]
+    ].forEach(([cls, label, team]) => {
       if (!team.length) return;
       const sec = document.createElement('div');
       sec.className = `team-section ${cls}`;
@@ -655,8 +664,21 @@
     });
   }
 
-  // ── Affichage du résultat ──────────────────────
+  // ── Show the result ──────────────────────
+  function updateResultText(result, mmrChange) {
+    const isWin = result === 'win';
+    $('result-word').textContent = isWin
+      ? locale.get('victory', 'VICTORY') : locale.get('defeat', 'DEFEAT');
+    $('result-sub').textContent = isWin
+      ? locale.get('matchWon', 'Match won!') : locale.get('nextTime', 'Better luck next time');
+    if (mmrChange) {
+      $('result-mmr-change').textContent =
+        (mmrChange > 0 ? '+' : '') + locale.number.format(mmrChange);
+    }
+  }
+
   function showResult(result, mmr_change) {
+    latestResult = [result, mmr_change];
     const banner = $('result-banner');
     const isWin  = result === 'win';
 
@@ -665,12 +687,10 @@
     void banner.offsetWidth;
 
     $('result-icon').textContent   = isWin ? '🏆' : '💔';
-    $('result-word').textContent   = isWin ? 'VICTORY' : 'DEFEAT';
-    $('result-sub').textContent    = isWin ? 'Match remporté !' : 'Meilleure chance !';
+    updateResultText(result, mmr_change);
 
     const changeEl = $('result-mmr-change');
     if (mmr_change !== undefined && mmr_change !== 0) {
-      changeEl.textContent = mmr_change > 0 ? `+${mmr_change}` : String(mmr_change);
       changeEl.style.display = '';
     } else {
       changeEl.style.display = 'none';
@@ -688,18 +708,35 @@
     }, 6000);
   }
 
-  // ── Connexion SSE ──────────────────────────────
+  // ── SSE connection ──────────────────────────────
   let evtSource = null;
   let reconnectDelay = 1000;
+  let online = false;
+  let latestResult = null;
+  let latestPlayers = [];
+  const locale = new OverlayLocale();
+
+  function updateConnection() {
+    $('conn-label').textContent = online ? locale.get('live', 'LIVE') : locale.get('offline', 'OFFLINE');
+  }
 
   function connect() {
     if (evtSource) { evtSource.close(); evtSource = null; }
 
     evtSource = new EventSource(`${BASE}/events`);
+    locale.listen(evtSource, () => {
+      updateConnection();
+      updateRank(state.tier_id, state.rank, state.mmr, state.mmr_change);
+      updateStats(state);
+      updatePlayers(latestPlayers);
+      if (latestResult) updateResultText(...latestResult);
+      else $('result-sub').textContent = locale.get('matchEnded', 'Match ended');
+    });
 
     evtSource.onopen = () => {
       $('dot').className = 'connected';
-      $('conn-label').textContent = 'LIVE';
+      online = true;
+      updateConnection();
       reconnectDelay = 1000;
     };
 
@@ -716,7 +753,7 @@
       try {
         const data = JSON.parse(e.data);
         showResult(data.result, data.mmr_change);
-        // Màj stats immédiatement après un résultat
+        // Refresh stats immediately after a result
         updateRank(data.tier_id, data.rank, data.mmr, data.mmr_change);
         updateStats(data);
         state = { ...state, ...data };
@@ -732,7 +769,8 @@
 
     evtSource.onerror = () => {
       $('dot').className = 'disconnected';
-      $('conn-label').textContent = 'OFFLINE';
+      online = false;
+      updateConnection();
       evtSource.close();
       evtSource = null;
       reconnectDelay = Math.min(reconnectDelay * 1.5, 15000);
@@ -740,7 +778,7 @@
     };
   }
 
-  // ── Fetch initial ──────────────────────────────
+  // ── Initial fetch ──────────────────────────────
   fetch(`${BASE}/stats`)
     .then(r => r.json())
     .then(data => {
@@ -750,7 +788,7 @@
     })
     .catch(() => {});
 
-  // ── Démarrage ──────────────────────────────────
+  // ── Startup ──────────────────────────────────
   connect();
 </script>
 </body>

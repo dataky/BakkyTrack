@@ -2,45 +2,48 @@
 cd /d "%~dp0"
 
 echo ===================================
-echo  Build BakkyTrack (onedir) - version definie dans version.py
+echo  Build BakkyTrack (onedir) - version defined in version.py
 echo ===================================
 echo.
 
-REM --- Verifications pre-build ---
+REM --- Pre-build checks ---
 if not exist "main.py" (
-  echo [ERREUR] main.py introuvable. Lancez ce script depuis la racine du projet.
+  echo [ERROR] main.py is missing. Run this script from the project root.
   pause
   exit /b 1
 )
 if not exist "logo.ico" (
-  echo [ERREUR] logo.ico manquant !
+  echo [ERROR] logo.ico is missing.
   pause
   exit /b 1
 )
 if not exist "logo.png" (
-  echo [ERREUR] logo.png manquant !
+  echo [ERROR] logo.png is missing.
   pause
   exit /b 1
 )
 for %%D in ("all rank" Playlist themes overlays gamepad rlapi-py-main) do (
   if not exist "%%~D" (
-    echo [ERREUR] Dossier manquant : %%~D
+    echo [ERROR] Directory missing: %%~D
     pause
     exit /b 1
   )
 )
 
-pyinstaller BakkyTrack.spec --clean --noconfirm
+python tools\translations.py compile
+if errorlevel 1 exit /b 1
+
+python -m PyInstaller BakkyTrack.spec --clean --noconfirm
 
 IF %ERRORLEVEL% NEQ 0 (
   echo.
-  echo [ERREUR] Build echoue !
+  echo [ERROR] Build failed.
   pause
   exit /b 1
 )
 
 echo.
-echo Copie des ressources vers dist\BakkyTrack\ ...
+echo Copying resources into dist\BakkyTrack\ ...
 for %%D in ("all rank" Playlist themes overlays gamepad) do (
   xcopy /E /I /Y "%%~D" "dist\BakkyTrack\%%~D\" >nul
 )
@@ -48,15 +51,15 @@ copy /Y logo.ico "dist\BakkyTrack\" >nul
 copy /Y logo.png "dist\BakkyTrack\" >nul
 
 if not exist "dist\BakkyTrack\BakkyTrack.exe" (
-  echo [ERREUR] dist\BakkyTrack\BakkyTrack.exe introuvable apres le build.
+  echo [ERROR] dist\BakkyTrack\BakkyTrack.exe was not created.
   pause
   exit /b 1
 )
 
 echo.
-echo [OK] Build termine : dist\BakkyTrack\BakkyTrack.exe
+echo [OK] Build finished: dist\BakkyTrack\BakkyTrack.exe
 
-REM Rafraichir le cache d'icones sans tuer explorer
+REM Refresh the icon cache while Explorer stays open.
 ie4uinit.exe -ClearIconCache
 
 pause

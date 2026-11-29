@@ -1,1 +1,1 @@
-"""ui — Fenêtres, onglets, overlays, dialogues."""
+"""ui — Windows, tabs, overlays, dialogues."""

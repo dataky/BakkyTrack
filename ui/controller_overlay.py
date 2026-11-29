@@ -1,8 +1,9 @@
-"""ui/controller_overlay.py — ControllerOverlay : rendu 100 % Qt (SVG + canvas minimaliste).
+"""Controller overlay rendered entirely in Qt with SVG assets and a minimal canvas.
 
-Le rendu passait auparavant par un QWebEngineView chargeant gamepad/overlay.html,
-ce qui embarquait Chromium (~196 Mo) et lançait un process séparé. Les mêmes SVG
-sont désormais dessinés par ControllerCanvas (ui/controller_render.py)."""
+Previously, QWebEngineView loaded gamepad/overlay.html using Chromium (~196 MB)
+in a separate process. ControllerCanvas in ui/controller_render.py now draws
+those same SVG assets directly."""
+from i18n import tr
 import sys, os, json, math
 from PyQt6.QtCore import Qt, QUrl, QTimer, QPoint, QRectF, QPointF
 from PyQt6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QApplication, QStackedWidget
@@ -71,7 +72,7 @@ class _CtrlCanvas(QWidget):
         if self._state is None:
             p.setFont(self._font_none)
             p.setPen(QColor(120, 125, 140))
-            p.drawText(QRectF(0, 0, 280, 176), Qt.AlignmentFlag.AlignCenter, "Aucune manette détectée")
+            p.drawText(QRectF(0, 0, 280, 176), Qt.AlignmentFlag.AlignCenter, tr('No controller detected'))
             p.end()
             return
             
@@ -218,8 +219,8 @@ class ControllerOverlay(QMainWindow):
         self.stacked_widget = QStackedWidget(self.central_widget)
         self.layout.addWidget(self.stacked_widget)
 
-        # Rendu SVG natif (remplace QWebEngineView) — simple QWidget, aucun
-        # process externe : plus besoin de le créer paresseusement.
+        # SVG native (replaces QWebEngineView) — simple QWidget,
+        # no external process: no need to create it lazyly.
         self.svg_canvas = ControllerCanvas()
         self.stacked_widget.addWidget(self.svg_canvas)
 
@@ -304,8 +305,8 @@ class ControllerOverlay(QMainWindow):
         super().showEvent(e)
         self._top_timer.start()
         self._enforce_topmost()
-        # L'overlay devient visible : c'est ici que Chromium est réellement
-        # nécessaire (sauf en mode 'minimalist', qui reste sur le canvas Qt).
+        # The overlay becomes visible: this is where Chromium is really needed
+        # (except in 'minimalist' mode, which remains on the Qt canvas).
         self.update_size_and_styles()
         if not self._poll_timer.isActive():
             self._poll_timer.start(16)
@@ -385,7 +386,7 @@ class ControllerOverlay(QMainWindow):
                 self.canvas.set_color(hue, brightness)
                 return
 
-            # hex_color = None → couleurs d'origine des SVG
+            # hex_color = None → original colors of SVG
             self.svg_canvas.set_color(self._hue_to_hex(hue, brightness))
         except Exception:
             pass
@@ -413,7 +414,7 @@ class ControllerOverlay(QMainWindow):
                     gp = None
                     data = None
 
-                # Ne repeindre que si le type ou l'état a changé
+                # Repaint only if type or state has changed
                 type_changed = resolved_type != getattr(self, "_last_resolved_type", None)
                 data_changed = data != getattr(self, "_last_js_data", None)
 

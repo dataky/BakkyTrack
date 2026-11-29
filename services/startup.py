@@ -1,7 +1,7 @@
-"""services/startup.py — Lancement automatique au démarrage de Windows.
+"""services/startup.py — Automatic start-up of Windows.
 
-Utilise la clé Run de l'utilisateur courant (HKCU) : aucun droit
-administrateur requis, et l'entrée disparaît avec le profil.
+Use the current user's Run key (HKCU): no admin rights
+required, and the input disappears with the profile.
 """
 import os
 import sys
@@ -11,7 +11,7 @@ _VALUE_NAME = "BakkyTrack"
 
 
 def _target_command() -> str:
-    """Commande à enregistrer, guillemets compris (chemins avec espaces)."""
+    """Order to record, quotation marks included (paths with spaces)."""
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}"'
     script = os.path.abspath(sys.argv[0] if sys.argv and sys.argv[0] else __file__)
@@ -33,7 +33,7 @@ def is_enabled() -> bool:
 
 
 def set_enabled(enabled: bool) -> bool:
-    """Active ou retire le lancement au démarrage. Retourne True si réussi."""
+    """Enables or removes launch on startup. Returns True if successful."""
     if sys.platform != "win32":
         return False
     try:

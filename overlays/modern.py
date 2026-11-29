@@ -1,5 +1,6 @@
-"""Trois overlays de session sobres, sans animation ni polling supplémentaire."""
+"""Three sober session overlays, without additional animation or polling."""
 
+from i18n import fitted_font, number, percent, rank_name, tr
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
@@ -17,9 +18,10 @@ def _text(painter, text, x, y, width, height, size, color, weight=QFont.Weight.N
     font = QFont("Segoe UI")
     font.setPixelSize(size)
     font.setWeight(weight)
-    painter.setFont(font)
+    text = str(text)
+    painter.setFont(fitted_font(font, text, width))
     painter.setPen(color)
-    painter.drawText(QRectF(x, y, width, height), alignment, str(text))
+    painter.drawText(QRectF(x, y, width, height), alignment, text)
 
 
 def _rank_icon(painter, stats, x, y, size):
@@ -56,11 +58,11 @@ class _ModernOverlay(QWidget):
         if self._mmr_mode == "delta":
             return _delta(self._stats)[0]
         mmr = self._stats.get("mmr")
-        return "—" if mmr is None else str(mmr)
+        return "—" if mmr is None else number(mmr)
 
     @property
     def rank_text(self):
-        return self._stats.get("rank") or "Non classé"
+        return rank_name(self._stats.get("rank"))
 
     @property
     def winrate(self):
@@ -70,7 +72,7 @@ class _ModernOverlay(QWidget):
 
 
 class HarmonyOverlay(_ModernOverlay):
-    """Carte claire pour OBS, avec rang, MMR et bilan de session."""
+    """Clear card for OBS, with row, MMR and session balance."""
 
     SIZE = (396, 116)
 
@@ -89,25 +91,25 @@ class HarmonyOverlay(_ModernOverlay):
         _rank_icon(p, self._stats, 21, 32, 30)
         dark = QColor("#17283F")
         muted = QColor("#687A91")
-        _text(p, "SESSION RANKED", 60, 27, 164, 17, 10, muted, QFont.Weight.DemiBold)
+        _text(p, tr("RANKED SESSION"), 60, 27, 164, 17, 10, muted, QFont.Weight.DemiBold)
         _text(p, self.rank_text, 60, 45, 166, 21, 13, dark, QFont.Weight.Bold)
         _text(p, self.mmr_text, 20, 67, 132, 37, 32, dark, QFont.Weight.Bold)
         if self._mmr_mode == "both":
             delta, delta_color = _delta(self._stats)
             _text(p, delta, 150, 78, 62, 21, 15,
                   delta_color or muted, QFont.Weight.Bold)
-        _text(p, "MMR" if self._mmr_mode != "delta" else "DELTA", 202, 83, 34, 14, 9, muted)
+        _text(p, "MMR" if self._mmr_mode != "delta" else tr("DELTA"), 202, 83, 38, 14, 9, muted)
 
         p.setPen(QPen(QColor("#DDE7F2"), 1))
         p.drawLine(240, 22, 240, 93)
         p.setPen(Qt.PenStyle.NoPen)
         wins = int(self._stats.get("wins") or 0)
         losses = int(self._stats.get("losses") or 0)
-        _text(p, wins, 258, 27, 42, 28, 23, QColor("#28976E"), QFont.Weight.Bold)
-        _text(p, losses, 324, 27, 42, 28, 23, QColor("#C9575F"), QFont.Weight.Bold)
-        _text(p, "Victoires", 258, 53, 62, 15, 10, muted)
-        _text(p, "Défaites", 324, 53, 58, 15, 10, muted)
-        _text(p, f"{round(self.winrate * 100)} % win rate", 258, 76, 112, 17,
+        _text(p, number(wins), 258, 27, 60, 28, 23, QColor("#28976E"), QFont.Weight.Bold)
+        _text(p, number(losses), 324, 27, 62, 28, 23, QColor("#C9575F"), QFont.Weight.Bold)
+        _text(p, tr("Wins"), 258, 53, 62, 15, 10, muted)
+        _text(p, tr("Losses"), 324, 53, 62, 15, 10, muted)
+        _text(p, tr("WR: {percent}", percent=percent(self.winrate * 100)), 258, 76, 130, 17,
               11, dark, QFont.Weight.DemiBold)
         p.setBrush(QColor("#DFE8F2"))
         p.drawRoundedRect(QRectF(258, 97, 112, 4), 2, 2)
@@ -117,7 +119,7 @@ class HarmonyOverlay(_ModernOverlay):
 
 
 class FocusOverlay(_ModernOverlay):
-    """Petit bandeau sombre lisible dans un coin de l'écran."""
+    """Small dark blindfold legible in a corner of the screen."""
 
     SIZE = (286, 84)
 
@@ -140,19 +142,19 @@ class FocusOverlay(_ModernOverlay):
         if self._mmr_mode == "both":
             delta, color = _delta(self._stats)
             _text(p, delta, 159, 42, 56, 24, 13, color or muted, QFont.Weight.Bold)
-        _text(p, "MMR" if self._mmr_mode != "delta" else "DELTA",
+        _text(p, "MMR" if self._mmr_mode != "delta" else tr("DELTA"),
               60, 65, 58, 14, 9, muted)
         wins = int(self._stats.get("wins") or 0)
         losses = int(self._stats.get("losses") or 0)
-        _text(p, f"{wins} V", 226, 23, 48, 21, 13, GREEN, QFont.Weight.Bold,
+        _text(p, tr("{count}W", count=number(wins)), 214, 23, 60, 21, 13, GREEN, QFont.Weight.Bold,
               Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        _text(p, f"{losses} D", 226, 46, 48, 21, 13, RED, QFont.Weight.Bold,
+        _text(p, tr("{count}L", count=number(losses)), 214, 46, 60, 21, 13, RED, QFont.Weight.Bold,
               Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         p.end()
 
 
 class OrbitOverlay(_ModernOverlay):
-    """Cadran circulaire : l'anneau représente le win rate de la session."""
+    """Circular dial: the ring represents the session win rate."""
 
     SIZE = (192, 192)
 
@@ -170,7 +172,7 @@ class OrbitOverlay(_ModernOverlay):
         p.drawArc(ring, 90 * 16, -round(360 * 16 * self.winrate))
         _rank_icon(p, self._stats, 80, 32, 32)
         center = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
-        _text(p, "MMR" if self._mmr_mode != "delta" else "DELTA", 36, 69, 120, 17,
+        _text(p, "MMR" if self._mmr_mode != "delta" else tr("DELTA"), 36, 69, 120, 17,
               10, QColor("#A6B8D0"), QFont.Weight.DemiBold, center)
         _text(p, self.mmr_text, 28, 87, 136, 37, 30,
               QColor("#F4F8FF"), QFont.Weight.Bold, center)
@@ -178,7 +180,7 @@ class OrbitOverlay(_ModernOverlay):
             delta, color = _delta(self._stats)
             _text(p, delta, 55, 122, 82, 18, 13,
                   color or QColor("#A6B8D0"), QFont.Weight.Bold, center)
-        _text(p, f"{round(self.winrate * 100)} % WR", 46, 145, 100, 19,
+        _text(p, tr("WR: {percent}", percent=percent(self.winrate * 100)), 46, 145, 100, 19,
               11, QColor("#A6B8D0"), QFont.Weight.DemiBold, center)
         p.end()
 

@@ -1,4 +1,5 @@
-"""ui/tabs.py — 3 onglets modernes : Stats, Overlay & Auto, Paramètres."""
+"""ui/tabs.py — 3 modern tabs: Stats, Overlay & Auto, Settings."""
+from i18n import add_combo_item, bind_text, date_time, message, number, percent, playlist_name, rank_name, refresh_on_language_change, tr
 import csv, time, json, os, sys, urllib.parse
 from datetime import datetime
 from PyQt6.QtCore    import Qt, QTimer, QSize, QUrl, pyqtSignal as _pyqtSignal
@@ -27,7 +28,7 @@ from ui.dialogs import (
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  ONGLET 1 : STATS (TrakerTab + PlayersTab fusionnés)
+#  STATS TAB
 # ═══════════════════════════════════════════════════════════════════════════
 class StatsTab(QWidget):
     """Tableau de bord : connexion, stats session, MMR, joueurs en match."""
@@ -41,6 +42,7 @@ class StatsTab(QWidget):
         super().__init__()
         self.app = app_ref
         self._players = []
+        self._mmr_error_active = False
         self._build()
         self._connect_signals()
         self.refresh_history()
@@ -50,18 +52,18 @@ class StatsTab(QWidget):
         root.setContentsMargins(24, 18, 24, 24)
         root.setSpacing(14)
 
-        intro = QLabel("Tout ce qui compte pour ta session, au même endroit.")
+        intro = bind_text(QLabel(), message('Everything you need for your session, in one place.'))
         intro.setStyleSheet(f"color:{C_MUTE};font-size:11px;background:transparent;")
         root.addWidget(intro)
 
-        # ── Barre de connexion ────────────────────────────────────────────
-        # L'état de la connexion et le joueur détecté sont désormais affichés
-        # en permanence dans le bandeau supérieur. Ces trois libellés restent
-        # créés (les slots existants les alimentent) mais ne sont plus montrés
-        # ici, pour ne pas dupliquer l'information.
+        # ── Connection bar ────────────────────────────────────────────
+        # The status of the connection and the detected player are now
+        # permanently displayed in the upper band. These three labels
+        # remain created (existing slots feed them) but are no longer
+        # shown here, so as not to duplicate the information.
         self._dot = QLabel("●")
         self._dot.setStyleSheet(f"color:{C_MUTE};font-size:14px;background:transparent;")
-        self._status_lbl = lbl("Déconnecté", C_MUTE, 9)
+        self._status_lbl = lbl(message('Disconnected'), C_MUTE, 9)
         self._player_lbl = lbl("—", C_TEXT, 10, bold=True)
         for _w in (self._dot, self._status_lbl, self._player_lbl):
             _w.hide()
@@ -69,14 +71,14 @@ class StatsTab(QWidget):
         conn = card(border=True)
         cl = QHBoxLayout(conn)
         cl.setContentsMargins(14, 10, 14, 10)
-        cl.addWidget(lbl("CONNEXION STATSAPI", C_MUTE, 8, bold=True))
+        cl.addWidget(lbl(message('STATSAPI CONNECTION'), C_MUTE, 8, bold=True))
         cl.addStretch()
-        port_lbl = lbl("Port :", C_MUTE, 9)
+        port_lbl = lbl(message('Port:'), C_MUTE, 9)
         self._port_edit = QLineEdit(str(self.app.config["statsapi_port"]))
         self._port_edit.setFixedWidth(55)
         reconn_btn = btn("↻", bg=C_BG3, size=9)
         reconn_btn.setFixedSize(28, 28)
-        reconn_btn.setToolTip("Reconnecter la StatsAPI")
+        bind_text(reconn_btn, message('Reconnect to StatsAPI'), 'setToolTip')
         reconn_btn.clicked.connect(self.app.reconnect_statsapi)
         cl.addWidget(port_lbl); cl.addWidget(self._port_edit)
         cl.addSpacing(4); cl.addWidget(reconn_btn)
@@ -88,10 +90,10 @@ class StatsTab(QWidget):
         ml.setContentsMargins(20, 18, 20, 18)
         ml.setSpacing(20)
 
-        # Bloc icône + rang
+        # Icon block + row
         rank_v = QVBoxLayout()
         rank_v.setSpacing(2)
-        rank_v.addWidget(lbl("RANG", C_MUTE, 8), alignment=Qt.AlignmentFlag.AlignCenter)
+        rank_v.addWidget(lbl(message('RANK'), C_MUTE, 8), alignment=Qt.AlignmentFlag.AlignCenter)
         self._rank_icon_lbl = QLabel()
         self._rank_icon_lbl.setFixedSize(36, 36)
         self._rank_icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -101,7 +103,7 @@ class StatsTab(QWidget):
         rank_v.addWidget(self._rank_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
         ml.addLayout(rank_v)
 
-        # Bloc MMR
+        # MMR block
         mmr_v = QVBoxLayout()
         mmr_v.setSpacing(0)
         mmr_v.addWidget(lbl("MMR", C_MUTE, 8), alignment=Qt.AlignmentFlag.AlignCenter)
@@ -113,14 +115,14 @@ class StatsTab(QWidget):
         mmr_v.addWidget(self._delta_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
         ml.addLayout(mmr_v)
 
-        # Bloc playlist
+        # Playlist block
         pl_v = QVBoxLayout()
         pl_v.setSpacing(4)
-        pl_v.addWidget(lbl("PLAYLIST", C_MUTE, 8), alignment=Qt.AlignmentFlag.AlignCenter)
+        pl_v.addWidget(lbl(message('PLAYLIST'), C_MUTE, 8), alignment=Qt.AlignmentFlag.AlignCenter)
         self._playlist_combo = QComboBox()
         self._playlist_combo.setMinimumWidth(150)
-        for key, name in PLAYLIST_NAMES.items():
-            self._playlist_combo.addItem(name, key)
+        for key in PLAYLIST_NAMES:
+            add_combo_item(self._playlist_combo, playlist_name(key), key)
         self._playlist_combo.setCurrentIndex(
             self._playlist_combo.findData(self.app.selected_playlist))
         self._playlist_combo.currentIndexChanged.connect(
@@ -138,15 +140,15 @@ class StatsTab(QWidget):
         root.addWidget(mmr_card)
 
         # ── Tuiles de session ─────────────────────────────────────────────
-        # Aplat de couleur portant l'icône, puis libellé + valeur : les tuiles
-        # exposent leur QLabel de valeur, que _refresh()/_tick_clock() mettent
-        # à jour comme avant.
+        # Color flat with icon, then labeled + value:
+        # tiles display their QLabel value, which
+        # _refresh()/_tick_clock() update as before.
         wl = QHBoxLayout()
         wl.setSpacing(8)
         for icon, caption, value, color, attr in [
-            ("✓", "VICTOIRES", "0", C_GREEN, "wins"),
-            ("%", "WIN RATE",  "—", C_BLUE,  "wr"),
-            ("✕", "DÉFAITES",  "0", C_RED,   "losses"),
+            ("✓", message('WINS'), "0", C_GREEN, "wins"),
+            ("%", message('WIN RATE'),  "—", C_BLUE,  "wr"),
+            ("✕", message('LOSSES'),  "0", C_RED,   "losses"),
         ]:
             tile = stat_tile(icon, caption, value, color, value_size=22)
             wl.addWidget(tile, 1)
@@ -156,11 +158,11 @@ class StatsTab(QWidget):
         info_row = QHBoxLayout()
         info_row.setSpacing(8)
         for icon, caption, color, attr in [
-            ("Σ", "TOTAL", C_ORG,  "total"),
-            ("★", "SÉRIE", C_GOLD, "streak"),
-            # « ◷ » et non « ⏱ » : Windows rend le second en emoji couleur,
-            # ce qui ignore la couleur du texte sur l'aplat.
-            ("◷", "DURÉE", C_CYAN, "clock"),
+            ("Σ", message('TOTAL'), C_ORG,  "total"),
+            ("★", message('STREAK'), C_GOLD, "streak"),
+            # "I" and not "I": Windows makes the second one in emoji
+            # color, which ignores the colour of the text on the flat.
+            ("◷", message('DURATION'), C_CYAN, "clock"),
         ]:
             tile = stat_tile(icon, caption, "—", color, value_size=16,
                              tile_size=44, icon_size=16)
@@ -168,7 +170,7 @@ class StatsTab(QWidget):
             setattr(self, f"_{attr}_lbl", tile.value_label)
         root.addLayout(info_row)
 
-        # ── Barre winrate (progression) ───────────────────────────────────
+        # ── Win rate progress bar ───────────────────────────────────
         self._wr_progress = QProgressBar()
         self._wr_progress.setRange(0, 100)
         self._wr_progress.setValue(0)
@@ -180,23 +182,23 @@ class StatsTab(QWidget):
         )
         root.addWidget(self._wr_progress)
 
-        # ── Boutons +/− pour ajustement manuel (tout sur une ligne) ──────
+        # ── +/− buttons for manual adjustment (all on one line) ──────
         adj_row = QHBoxLayout()
         adj_row.setSpacing(4)
         adj_row.addStretch()
-        bp = btn("+ Victoire", bg=C_BG3, fg=C_GREEN, size=9)
+        bp = btn(message('+ Win'), bg=C_BG3, fg=C_GREEN, size=9)
         bp.setFixedWidth(106)
         bp.setFixedHeight(36)
         bp.clicked.connect(lambda: self.app.add("win"))
-        rmw = btn("− Victoire", bg=C_BG3, fg=C_RED, size=9)
+        rmw = btn(message('− Win'), bg=C_BG3, fg=C_RED, size=9)
         rmw.setFixedWidth(106)
         rmw.setFixedHeight(36)
         rmw.clicked.connect(lambda: self.app.remove("win"))
-        rml = btn("− Défaite", bg=C_BG3, fg=C_GREEN, size=9)
+        rml = btn(message('− Loss'), bg=C_BG3, fg=C_GREEN, size=9)
         rml.setFixedWidth(106)
         rml.setFixedHeight(36)
         rml.clicked.connect(lambda: self.app.remove("loss"))
-        bm = btn("+ Défaite", bg=C_BG3, fg=C_RED, size=9)
+        bm = btn(message('+ Loss'), bg=C_BG3, fg=C_RED, size=9)
         bm.setFixedWidth(106)
         bm.setFixedHeight(36)
         bm.clicked.connect(lambda: self.app.add("loss"))
@@ -214,11 +216,11 @@ class StatsTab(QWidget):
         dbg = card()
         dl = QVBoxLayout(dbg)
         dl.setContentsMargins(12, 8, 12, 8)
-        dl.addWidget(lbl("MESSAGES STATSAPI", C_MUTE, 8))
+        dl.addWidget(lbl(message('STATSAPI MESSAGES'), C_MUTE, 8))
         self._log = QPlainTextEdit()
-        # Plafond obligatoire : sans lui le widget grossit indéfiniment pendant
-        # la session (StatsAPI émet en continu), et chaque appendPlainText
-        # relayoute un document de plus en plus gros sur le thread GUI.
+        # Mandatory limit: Without it the widget grows indefinitely during the
+        # session (StatsAPI continuously broadcasts), and each appendPlainText
+        # relays an increasingly large document on the GUI thread.
         self._log.setMaximumBlockCount(500)
         self._log.setReadOnly(True)
         self._log.setFixedHeight(60)
@@ -232,9 +234,9 @@ class StatsTab(QWidget):
 
         # ── Joueurs en match ──────────────────────────────────────────────
         players_header = QHBoxLayout()
-        players_header.addWidget(lbl("JOUEURS EN MATCH", C_MUTE, 9))
+        players_header.addWidget(lbl(message('PLAYERS IN MATCH'), C_MUTE, 9))
         players_header.addStretch()
-        open_all_btn = btn("Tout ouvrir →", bg=C_BG3, size=8)
+        open_all_btn = btn(message('Open all →'), bg=C_BG3, size=8)
         open_all_btn.clicked.connect(self._open_all)
         players_header.addWidget(open_all_btn)
         root.addLayout(players_header)
@@ -253,13 +255,13 @@ class StatsTab(QWidget):
         root.addWidget(scroll)
         self._show_empty_players()
 
-        # Les matchs sont déjà enregistrés en SQLite : les rendre visibles
-        # évite de devoir chercher la base à la main après une session.
+        # The games are already recorded in SQLite: making them visible
+        # avoids having to search the base by hand after a session.
         history_header = QHBoxLayout()
-        history_header.addWidget(lbl("MATCHS RÉCENTS", C_MUTE, 9, True))
+        history_header.addWidget(lbl(message('RECENT MATCHES'), C_MUTE, 9, True))
         history_header.addStretch()
-        self._export_history_btn = btn("Exporter CSV", bg=C_BG3, size=8)
-        self._export_history_btn.setToolTip("Exporter tous les matchs enregistrés")
+        self._export_history_btn = btn(message('Export CSV'), bg=C_BG3, size=8)
+        bind_text(self._export_history_btn, message('Export all recorded matches'), 'setToolTip')
         self._export_history_btn.clicked.connect(self._export_history)
         history_header.addWidget(self._export_history_btn)
         root.insertLayout(root.indexOf(dbg), history_header)
@@ -268,7 +270,7 @@ class StatsTab(QWidget):
         history_layout = QVBoxLayout(history_card)
         history_layout.setContentsMargins(12, 6, 12, 6)
         history_layout.setSpacing(0)
-        self._history_empty = lbl("Aucun match enregistré pour le moment", C_MUTE, 9)
+        self._history_empty = lbl(message('No matches recorded yet'), C_MUTE, 9)
         history_layout.addWidget(self._history_empty)
         self._history_rows = []
         for _ in range(5):
@@ -291,14 +293,14 @@ class StatsTab(QWidget):
             row.hide()
         root.insertWidget(root.indexOf(dbg), history_card)
 
-        reset_btn = btn("Réinitialiser la session", bg=C_BG, fg=C_MUTE, size=9)
+        reset_btn = btn(message('Reset session'), bg=C_BG, fg=C_MUTE, size=9)
         reset_btn.clicked.connect(self.app.reset_session)
         root.addWidget(reset_btn, alignment=Qt.AlignmentFlag.AlignHCenter)
 
     def _show_empty_players(self):
         self._players_scroll.setFixedHeight(56)
         self._clear_players()
-        empty = lbl("Aucun match en cours", C_MUTE, 10)
+        empty = lbl(message('No match in progress'), C_MUTE, 10)
         empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._list_layout.addWidget(empty)
         self._list_layout.addStretch()
@@ -327,35 +329,49 @@ class StatsTab(QWidget):
         colors = {"connected": C_GREEN, "error": C_ORG}
         c = colors.get(state, C_MUTE)
         self._dot.setStyleSheet(f"color:{c};font-size:14px;background:transparent;")
-        self._status_lbl.setText(msg)
+        bind_text(self._status_lbl, msg)
         self._status_lbl.setStyleSheet(f"color:{c};font-size:9px;background:transparent;")
 
     def _refresh(self, _=None):
         a = self.app
-        self._wins_lbl.setText(str(a.wins))
-        self._losses_lbl.setText(str(a.losses))
+        self._wins_lbl.setText(number(a.wins))
+        self._losses_lbl.setText(number(a.losses))
         total = a.wins + a.losses
-        self._total_lbl.setText(str(total))
+        self._total_lbl.setText(number(total))
         if total == 0:
             self._wr_lbl.setText("—")
             self._wr_progress.setValue(0)
             self._streak_lbl.setText("—")
         else:
             wr = round(a.wins / total * 100)
-            self._wr_lbl.setText(f"{wr}%")
+            self._wr_lbl.setText(percent(wr))
             self._wr_progress.setValue(wr)
             if a.streak > 1:
                 icon = "🔥" if a.streak_type == "win" else "💀"
-                self._streak_lbl.setText(f"{icon} {a.streak}")
+                self._streak_lbl.setText(f"{icon} {number(a.streak)}")
             else:
                 self._streak_lbl.setText("—")
+
+    def retranslate_dynamic(self):
+        self._refresh()
+        if not self._mmr_error_active:
+            self._on_mmr()
+        if hasattr(self, "_history_for_display"):
+            self._apply_history(*self._history_for_display)
+        self._on_players(self._players)
 
     def _on_mmr(self):
         d = self.app.all_mmr.get(self.app.selected_playlist, {})
         mmr = d.get("mmr")
-        self._mmr_lbl.setText(str(mmr) if mmr is not None else "—")
-        rank_name = d.get("rank", "")
-        self._rank_lbl.setText(rank_name if rank_name else "Unranked")
+        if self._mmr_error_active:
+            self._mmr_error_active = False
+            self._mmr_lbl.setStyleSheet(
+                f"color:{C_BLUE};font-size:34px;font-weight:800;background:transparent;")
+            bind_text(self._rank_lbl, "", "setToolTip")
+            self._rank_lbl.setStyleSheet(
+                f"color:{C_MUTE};font-size:9px;font-weight:500;background:transparent;")
+        self._mmr_lbl.setText(number(mmr) if mmr is not None else "—")
+        bind_text(self._rank_lbl, rank_name(d.get("rank")))
         tier_id = d.get("tier_id", 0)
         pm = get_rank_pixmap(tier_id, 34)
         if pm:
@@ -367,7 +383,7 @@ class StatsTab(QWidget):
             sign = "+" if chg > 0 else ""
             clr = C_GREEN if chg > 0 else C_RED
             icon = "▲" if chg > 0 else "▼"
-            self._delta_lbl.setText(f"{icon} {sign}{chg}")
+            self._delta_lbl.setText(f"{icon} {sign}{number(chg)}")
             self._delta_lbl.setStyleSheet(f"color:{clr};font-size:11px;font-weight:700;background:transparent;")
         else:
             self._delta_lbl.setText("")
@@ -378,10 +394,12 @@ class StatsTab(QWidget):
             self._playlist_combo.blockSignals(False)
 
     def _on_mmr_error(self, msg):
+        self._mmr_error_active = True
         self._mmr_lbl.setText("⚠")
         self._mmr_lbl.setStyleSheet(f"color:{C_ORG};font-size:28px;font-weight:700;background:transparent;")
         self._delta_lbl.setText("")
-        self._rank_lbl.setText(msg[:40])
+        bind_text(self._rank_lbl, message("MMR unavailable"))
+        bind_text(self._rank_lbl, self.app.mmr.last_error or msg, "setToolTip")
         self._rank_lbl.setStyleSheet(f"color:{C_ORG};font-size:9px;background:transparent;")
 
     def _on_log(self, msg):
@@ -402,19 +420,22 @@ class StatsTab(QWidget):
         self.app.request_history_refresh()
 
     def _apply_history(self, matches, error):
+        self._history_for_display = (matches, error)
         if error:
-            self._history_empty.setText(f"Historique indisponible : {error}")
+            bind_text(self._history_empty, message("History unavailable: {error}", error=error))
             self._history_empty.show()
             self._export_history_btn.setEnabled(False)
             return
+        bind_text(self._history_empty, message("No matches recorded yet"))
         self._history_empty.setVisible(not matches)
         self._export_history_btn.setEnabled(bool(matches))
         for widgets, match in zip(self._history_rows, matches):
             row, date_label, result_label, score_label, delta_label = widgets
-            date_label.setText(datetime.fromtimestamp(match["timestamp"]).strftime("%d/%m %H:%M"))
+            date_label.setText(date_time(match["timestamp"]))
             won = match["result"] == "win"
-            playlist = PLAYLIST_NAMES.get(match["playlist"], match["playlist"])
-            result_label.setText(f"{'Victoire' if won else 'Défaite'} · {playlist}")
+            playlist = playlist_name(match["playlist"])
+            result = tr("Win") if won else tr("Loss")
+            result_label.setText(f"{result} · {playlist}")
             result_label.setStyleSheet(
                 f"color:{C_GREEN if won else C_RED};font-size:9px;font-weight:700;background:transparent;")
             my_score = match['my_score'] if match['my_score'] is not None else '—'
@@ -431,7 +452,7 @@ class StatsTab(QWidget):
 
     def _export_history(self):
         path, _ = QFileDialog.getSaveFileName(
-            self, "Exporter l'historique", "bakkytrack_matchs.csv", "Fichiers CSV (*.csv)")
+            self, tr('Export match history'), "bakkytrack_matchs.csv", tr('CSV files (*.csv)'))
         if not path:
             return
         try:
@@ -448,7 +469,7 @@ class StatsTab(QWidget):
                         match["mmr_change"],
                     ))
         except Exception as exc:
-            QMessageBox.warning(self, "Export impossible", str(exc))
+            QMessageBox.warning(self, tr('Export failed'), str(exc))
 
     def get_port(self):
         return self._port_edit.text().strip()
@@ -461,12 +482,14 @@ class StatsTab(QWidget):
             return
         self._players_scroll.setFixedHeight(140)
         self._clear_players()
-        # Un seul snapshot du cache in-game pour tout le rebuild (la propriété
-        # recopie le dict sous verrou : inutile de le faire par joueur).
+        # A single snapshot of the in-game cache for all the rebuild (the
+        # property copys the dict under lock: useless to do it per player).
         stats_cache = getattr(self.app, "_ingame_stats_cache", {})
         blues = [p for p in players if p.get("TeamNum") == 0]
         oranges = [p for p in players if p.get("TeamNum") == 1]
-        for team_name, team_color, team_players in [("🔵  BLEU", C_BLUE, blues), ("🟠  ORANGE", C_ORG, oranges)]:
+        for team_name, team_color, team_players in [
+            (message("🔵  BLUE"), C_BLUE, blues), (message("🟠  ORANGE"), C_ORG, oranges),
+        ]:
             if team_players:
                 self._list_layout.addWidget(lbl(team_name, team_color, 8, True))
                 for p in team_players:
@@ -495,7 +518,7 @@ class StatsTab(QWidget):
         pl_data = entry.get("playlists", {}).get(pid_int, {})
 
         if status == "ok" and pl_data:
-            mmr_text = f"{pl_data.get('tier_name', 'Unranked')}  {pl_data.get('mmr', 0)}"
+            mmr_text = f"{rank_name(pl_data.get('tier_name'))}  {number(pl_data.get('mmr', 0))}"
             mmr_color = C_GOLD
         elif status == "loading":
             mmr_text = "⏳"
@@ -543,10 +566,33 @@ class StatsTab(QWidget):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  ONGLET 2 : OVERLAY & AUTO (OverlayTab + AutomationTab fusionnés)
+#  OBLET 2: OVERLAY & AUTO (OverlayTab + AutomationTab merged)
 # ═══════════════════════════════════════════════════════════════════════════
+_OVERLAY_NAMES = {
+    "aurora": message("Aurora"),
+    "badge_hud": message("Badge HUD"),
+    "badge_hud2": message("Badge HUD 2"),
+    "banner": message("Banner"),
+    "banner_classic": message("Classic banner"),
+    "compact": message("Compact"),
+    "focus": message("Focus"),
+    "gauge": message("Gauge"),
+    "glassmorph": message("Frosted glass"),
+    "harmony": message("Harmony"),
+    "hud": message("Tactical HUD"),
+    "neon": message("Neon"),
+    "orbit": message("Orbit"),
+    "pill": message("Pill"),
+    "prestige": message("Prestige"),
+    "pulse": message("Pulse"),
+    "scoreboard": message("Scoreboard"),
+    "sidebar": message("Sidebar"),
+    "vivid": message("Vivid"),
+}
+
+
 class OverlayAutoTab(QWidget):
-    """Overlay en jeu + automatisations (skip, queue, freeplay, GG, overlay joueurs)."""
+    """Overlay in play + automations (skip, tail, freeplay, GG, overlay players)."""
 
     def __init__(self, app_ref):
         super().__init__()
@@ -560,15 +606,15 @@ class OverlayAutoTab(QWidget):
         root.setContentsMargins(24, 18, 24, 24)
         root.setSpacing(14)
 
-        # ── Section : OVERLAY PRINCIPAL ───────────────────────────────────
-        root.addWidget(lbl("OVERLAY", C_BLUE, 9, True))
+        # ── Main overlay ───────────────────────────────────
+        root.addWidget(lbl(message('OVERLAY'), C_BLUE, 9, True))
         ov_card = card()
         ovl = QVBoxLayout(ov_card)
         ovl.setContentsMargins(14, 12, 14, 12)
         ovl.setSpacing(8)
 
         # Toggle
-        self._toggle_btn = btn("▶  ACTIVER L'OVERLAY", bg=C_BG3, fg=C_TEXT, size=11)
+        self._toggle_btn = btn(message('▶  ENABLE OVERLAY'), bg=C_BG3, fg=C_TEXT, size=11)
         self._toggle_btn.setFixedHeight(38)
         self._toggle_btn.clicked.connect(self._toggle)
         ovl.addWidget(self._toggle_btn)
@@ -576,14 +622,16 @@ class OverlayAutoTab(QWidget):
         # Mode
         from overlay_widgets import _load_overlay_plugins
         mode_row = QHBoxLayout()
-        mode_row.addWidget(lbl("Format :", C_TEXT, 10))
+        mode_row.addWidget(lbl(message('Format:'), C_TEXT, 10))
         self._mode_combo = QComboBox()
         self._available_modes = _load_overlay_plugins(instantiate=False)
         self._MODE_MAP = {}
         self._MODE_REVERSE = {}
         for idx, (mode_name, mode_info) in enumerate(sorted(self._available_modes.items())):
-            size = mode_info.get("size", (0, 0))
-            self._mode_combo.addItem(f"{mode_name}  ({size[0]}×{size[1]})")
+            width, height = mode_info.get("size", (0, 0))
+            name = _OVERLAY_NAMES.get(mode_name, mode_name)
+            add_combo_item(self._mode_combo,
+                           message("{name} ({width}×{height})", name=name, width=width, height=height))
             self._MODE_MAP[idx] = mode_name
             self._MODE_REVERSE[mode_name] = idx
         self._mode_combo.setFixedWidth(200)
@@ -593,9 +641,9 @@ class OverlayAutoTab(QWidget):
         mode_row.addWidget(self._mode_combo)
         ovl.addLayout(mode_row)
 
-        # Affichage MMR
+        # MMR display
         mmr_row = QHBoxLayout()
-        mmr_row.addWidget(lbl("Affichage MMR :", C_TEXT, 10))
+        mmr_row.addWidget(lbl(message('MMR display:'), C_TEXT, 10))
         self._mmr_btns = {}
         for mode, label in [("both", "MMR+Delta"), ("mmr", "MMR"), ("delta", "Delta")]:
             b = btn(label, bg=C_BG3, fg=C_MUTE, size=9)
@@ -606,14 +654,14 @@ class OverlayAutoTab(QWidget):
         mmr_row.addStretch()
         ovl.addLayout(mmr_row)
 
-        # Affichage du rang des joueurs (ingame overlay)
+        # Display player rank (ingame overlay)
         rank_mode_row = QHBoxLayout()
-        rank_mode_row.addWidget(lbl("Rang joueurs :", C_TEXT, 10))
+        rank_mode_row.addWidget(lbl(message('Player ranks:'), C_TEXT, 10))
         saved_rank_mode = self.app.config.get("tab_rank_mode", "2v2")
         self._rank_mode_combo = QComboBox()
-        self._rank_mode_combo.addItem("Meilleur rang classé", "best")
-        for mode_key, mode_label in PLAYLIST_NAMES.items():
-            self._rank_mode_combo.addItem(mode_label, mode_key)
+        add_combo_item(self._rank_mode_combo, message('Best competitive rank'), "best")
+        for mode_key in PLAYLIST_NAMES:
+            add_combo_item(self._rank_mode_combo, playlist_name(mode_key), mode_key)
         self._rank_mode_combo.setCurrentIndex(
             max(0, self._rank_mode_combo.findData(saved_rank_mode)))
         self._rank_mode_combo.currentIndexChanged.connect(
@@ -623,21 +671,21 @@ class OverlayAutoTab(QWidget):
         ovl.addLayout(rank_mode_row)
         root.addWidget(ov_card)
 
-        # ── Section : OVERLAY MANETTE ──────────────────────────────────────
+        # ── Controller overlay ──────────────────────────────────────
         ctrl_card = card()
         ctl = QVBoxLayout(ctrl_card)
         ctl.setContentsMargins(14, 10, 14, 10)
         ctl.setSpacing(6)
-        ctl.addWidget(lbl("OVERLAY MANETTE", C_MUTE, 9))
-        self._ctrl_toggle_btn = btn("🎮  ACTIVER L'OVERLAY MANETTE", bg=C_BG3, fg=C_TEXT, size=10)
+        ctl.addWidget(lbl(message('CONTROLLER OVERLAY'), C_MUTE, 9))
+        self._ctrl_toggle_btn = btn(message('🎮  ENABLE CONTROLLER OVERLAY'), bg=C_BG3, fg=C_TEXT, size=10)
         self._ctrl_toggle_btn.setFixedHeight(34)
         self._ctrl_toggle_btn.clicked.connect(self._toggle_controller)
         ctl.addWidget(self._ctrl_toggle_btn)
 
         type_row = QHBoxLayout()
-        type_row.addWidget(lbl("Manette :", C_TEXT, 10))
+        type_row.addWidget(lbl(message('Controller:'), C_TEXT, 10))
         self._ctrl_type_btns = {}
-        for type_key, type_label in [("auto", "Auto (Détectée)"), ("ps5", "PS5"), ("ps4", "PS4"), ("xbox", "Xbox"), ("minimalist", "Minimaliste")]:
+        for type_key, type_label in [("auto", message('Auto (detected)')), ("ps5", "PS5"), ("ps4", "PS4"), ("xbox", "Xbox"), ("minimalist", message('Minimal'))]:
             b = btn(type_label, bg=C_BG3, fg=C_MUTE, size=9)
             b.setFixedHeight(28)
             b.clicked.connect(lambda _, t=type_key: self._set_ctrl_type(t))
@@ -646,37 +694,37 @@ class OverlayAutoTab(QWidget):
         type_row.addStretch()
         ctl.addLayout(type_row)
 
-        # ── Couleur de la manette (swatches + slider) ─────────────────────
+        # ── Colour of the controller (swatches + slider) ─────────────────────
         color_sep = QFrame()
         color_sep.setFrameShape(QFrame.Shape.HLine)
         color_sep.setStyleSheet(f"color:{C_GLASS};background:{C_GLASS};")
         color_sep.setFixedHeight(1)
         ctl.addWidget(color_sep)
 
-        ctl.addWidget(lbl("Couleur :", C_TEXT, 9))
+        ctl.addWidget(lbl(message('Color:'), C_TEXT, 9))
 
         # Swatches rapides
         swatch_row = QHBoxLayout()
         swatch_row.setSpacing(6)
-        swatch_row.addWidget(lbl("Teinte :", C_MUTE, 8))
+        swatch_row.addWidget(lbl(message('Hue:'), C_MUTE, 8))
         self._ctrl_color_swatches = {}
         # (label, hue, hex)
         _SWATCHES = [
-            ("Défaut", -1, "#4e5068"),
-            ("Bleu",    210, "#1a8cff"),
-            ("Violet",  270, "#a855f7"),
-            ("Rose",    320, "#f472b6"),
-            ("Rouge",   0,   "#ff3d57"),
-            ("Orange",  25,  "#ff7c32"),
-            ("Vert",    140, "#22c55e"),
-            ("Cyan",    180, "#22d3ee"),
-            ("Blanc",   999, "#e2e8f0"),
-            ("Noir",    998, "#1a1a1a"),
+            (message("Default"), -1, "#4e5068"),
+            (message("Blue"),    210, "#1a8cff"),
+            (message("Purple"),  270, "#a855f7"),
+            (message("Pink"),    320, "#f472b6"),
+            (message("Red"),   0,   "#ff3d57"),
+            (message("Orange"),  25,  "#ff7c32"),
+            (message("Green"),    140, "#22c55e"),
+            (message("Cyan"),    180, "#22d3ee"),
+            (message("White"),   999, "#e2e8f0"),
+            (message("Black"),    998, "#1a1a1a"),
         ]
         for sw_label, sw_hue, sw_hex in _SWATCHES:
             sw_btn = QPushButton()
             sw_btn.setFixedSize(22, 22)
-            sw_btn.setToolTip(sw_label)
+            bind_text(sw_btn, sw_label, "setToolTip")
             sw_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             sw_btn.setStyleSheet(
                 f"QPushButton{{background:{sw_hex};border:2px solid transparent;border-radius:11px;}}"
@@ -688,7 +736,7 @@ class OverlayAutoTab(QWidget):
         swatch_row.addStretch()
         ctl.addLayout(swatch_row)
 
-        # Slider teinte fine
+        # Fine hue slider
         hue_row = QHBoxLayout()
         hue_row.setSpacing(8)
         hue_row.addWidget(lbl("🎨", C_MUTE, 10))
@@ -705,15 +753,15 @@ class OverlayAutoTab(QWidget):
             "border:2px solid #888;border-radius:7px;margin:-4px 0;}"
         )
         hue_row.addWidget(self._ctrl_hue_slider, 1)
-        self._ctrl_hue_val = QLabel(f"{saved_hue}°" if saved_hue >= 0 else "Défaut")
-        self._ctrl_hue_val.setFixedWidth(42)
+        self._ctrl_hue_val = bind_text(QLabel(), f"{saved_hue}°" if saved_hue >= 0 else message("Default"))
+        self._ctrl_hue_val.setMinimumWidth(42)
         self._ctrl_hue_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._ctrl_hue_val.setStyleSheet(f"color:{C_TEXT};font-size:9px;font-weight:700;background:transparent;")
         hue_row.addWidget(self._ctrl_hue_val)
         ctl.addLayout(hue_row)
         self._ctrl_hue_slider.valueChanged.connect(lambda v: self._set_ctrl_color(v))
 
-        # Luminosité
+        # Brightness
         bright_row = QHBoxLayout()
         bright_row.setSpacing(8)
         bright_row.addWidget(lbl("☀️", C_MUTE, 9))
@@ -737,35 +785,35 @@ class OverlayAutoTab(QWidget):
         ctl.addLayout(bright_row)
         self._ctrl_bright_slider.valueChanged.connect(lambda v: self._set_ctrl_brightness(v))
 
-        ctl.addWidget(lbl("Glisse la manette pour la déplacer. Molette pour redimensionner.", C_MUTE, 8))
+        ctl.addWidget(lbl(message('Drag the controller to move it. Scroll to resize it.'), C_MUTE, 8))
         root.addWidget(ctrl_card)
 
-        # ── Section : OVERLAY VITESSE BALLE ────────────────────────────────
-        root.addWidget(lbl("OVERLAY VITESSE BALLE", C_BLUE, 9, True))
+        # ── Ball speed overlay ────────────────────────────────
+        root.addWidget(lbl(message('BALL SPEED OVERLAY'), C_BLUE, 9, True))
 
         ball_card = card()
         ball = QVBoxLayout(ball_card)
         ball.setContentsMargins(16, 14, 16, 14)
         ball.setSpacing(10)
 
-        # ── En-tête : description + indicateur live ──────────────────────
+        # ── Header: description + live indicator ──────────────────────
         header_row = QHBoxLayout()
         header_row.setSpacing(8)
 
         desc_col = QVBoxLayout()
         desc_col.setSpacing(2)
-        desc_col.addWidget(lbl("Affiche la vitesse de la balle", C_TEXT, 10))
-        desc_col.addWidget(lbl("en km/h sur votre écran en jeu.", C_MUTE, 9))
+        desc_col.addWidget(lbl(message('Show the ball speed'), C_TEXT, 10))
+        desc_col.addWidget(lbl(message('in km/h on your screen during play.'), C_MUTE, 9))
         header_row.addLayout(desc_col, 1)
 
-        # Pastille vitesse live
+        # Live speed tablet
         live_box = QFrame()
         live_box.setStyleSheet(f"background:{C_BG3};border-radius:8px;border:none;")
         live_box.setFixedSize(80, 44)
         live_v = QVBoxLayout(live_box)
         live_v.setContentsMargins(6, 4, 6, 4)
         live_v.setSpacing(0)
-        live_v.addWidget(lbl("LIVE", C_MUTE, 7, bold=True), alignment=Qt.AlignmentFlag.AlignCenter)
+        live_v.addWidget(lbl(message('LIVE'), C_MUTE, 7, bold=True), alignment=Qt.AlignmentFlag.AlignCenter)
         self._ball_speed_val = QLabel("—")
         self._ball_speed_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._ball_speed_val.setStyleSheet(f"color:{C_GOLD};font-size:18px;font-weight:900;background:transparent;")
@@ -773,7 +821,7 @@ class OverlayAutoTab(QWidget):
         header_row.addWidget(live_box)
         ball.addLayout(header_row)
 
-        # ── Barre de vitesse ─────────────────────────────────────────────
+        # ── Speed bar ─────────────────────────────────────────────
         self._ball_speed_bar = QProgressBar()
         self._ball_speed_bar.setRange(0, 216)
         self._ball_speed_bar.setValue(0)
@@ -787,21 +835,21 @@ class OverlayAutoTab(QWidget):
 
         ball.addWidget(hsep())
 
-        # ── Bouton ON/OFF ─────────────────────────────────────────────────
-        # Variable d'état
+        # ── Button ON/OFF ─────────────────────────────────────────────────
+        # Status Variable
         self._ball_overlay_active = bool(self.app.config.get("ball_overlay_active", False))
         self._ball_overlay_win = None
 
         self._ball_ovl_btn = btn(
-            "⚽  DÉSACTIVER L'OVERLAY VITESSE" if self._ball_overlay_active
-            else "⚽  ACTIVER L'OVERLAY VITESSE",
+            message("⚽  DISABLE BALL SPEED OVERLAY") if self._ball_overlay_active
+            else message("⚽  ENABLE BALL SPEED OVERLAY"),
             bg=C_ORG if self._ball_overlay_active else C_BG3,
             fg=C_TEXT, size=10)
         self._ball_ovl_btn.setFixedHeight(36)
         self._ball_ovl_btn.clicked.connect(self._toggle_ball_overlay)
         ball.addWidget(self._ball_ovl_btn)
 
-        # ── Taille du texte ───────────────────────────────────────────────
+        # ── Text size ───────────────────────────────────────────────
         font_size = int(self.app.config.get("ball_overlay_font_size", 28))
 
         font_row = QHBoxLayout()
@@ -823,13 +871,13 @@ class OverlayAutoTab(QWidget):
         font_row.addWidget(self._ball_font_val)
         ball.addLayout(font_row)
 
-        font_hint = lbl("Taille du texte affiché sur l'overlay", C_MUTE, 8)
+        font_hint = lbl(message('Overlay text size'), C_MUTE, 8)
         ball.addWidget(font_hint)
 
-        # ── Nombre de décimales ──────────────────────────────────────────
+        # ── Number of decimal places ──────────────────────────────────────────
         dec_row = QHBoxLayout()
         dec_row.setSpacing(6)
-        dec_row.addWidget(lbl("Décimales :", C_TEXT, 10))
+        dec_row.addWidget(lbl(message('Decimal places:'), C_TEXT, 10))
         self._ball_dec_btns = {}
         current_dec = int(self.app.config.get("ball_speed_decimals", 2))
         for d in [0, 1, 2, 3]:
@@ -853,28 +901,28 @@ class OverlayAutoTab(QWidget):
         tip_row = QHBoxLayout()
         tip_row.setSpacing(6)
         tip_row.addWidget(lbl("💡", C_GOLD, 10))
-        tip_row.addWidget(lbl("Glisse l'overlay directement sur ton écran pour le repositionner.", C_MUTE, 8))
+        tip_row.addWidget(lbl(message('Drag the overlay to reposition it on your screen.'), C_MUTE, 8))
         tip_row.addStretch()
         ball.addLayout(tip_row)
 
         root.addWidget(ball_card)
 
-        # ── Reset positions de tous les overlays ──────────────────────────
-        reset_ovl_btn = btn("🔄  Réinitialiser la position de TOUS les overlays", bg=C_BG3, fg=C_MUTE, size=9)
+        # ── Reset positions of all overlays ──────────────────────────
+        reset_ovl_btn = btn(message('🔄  Reset the position of all overlays'), bg=C_BG3, fg=C_MUTE, size=9)
         reset_ovl_btn.setFixedHeight(28)
         reset_ovl_btn.clicked.connect(self._reset_overlays_positions)
         root.addWidget(reset_ovl_btn, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        # Restaurer l'overlay si actif dans la config (sans retoggle)
+        # Restore the overlay so active in the config (without retoggle)
         if self._ball_overlay_active:
             QTimer.singleShot(200, lambda: self._restore_ball_overlay())
 
-        # Connecter le signal de vitesse balle pour l'affichage dans l'onglet
+        # Connect the ball speed signal for display in the tab
         self.app.signals.ball_speed_updated.connect(self._on_ball_speed)
 
-        # ── Section : AUTOMATISATIONS ─────────────────────────────────────
+        # ── Automation ─────────────────────────────────────
         root.addWidget(hsep())
-        root.addWidget(lbl("AUTOMATISATIONS", C_BLUE, 9, True))
+        root.addWidget(lbl(message('AUTOMATION'), C_BLUE, 9, True))
 
         auto_card = card()
         autol = QVBoxLayout(auto_card)
@@ -896,7 +944,7 @@ class OverlayAutoTab(QWidget):
             field.textChanged.connect(lambda v, k=cfg_key, d=default: self.app.config.__setitem__(k, _parse_delay(v, d)))
             row.addStretch()
             row.addWidget(field)
-            row.addWidget(lbl("sec", C_MUTE, 9))
+            row.addWidget(lbl(message('sec'), C_MUTE, 9))
             return row
 
         def _key_row(label, cfg_key, default):
@@ -912,31 +960,31 @@ class OverlayAutoTab(QWidget):
 
 
 
-        # Auto rejouer
-        self._queue_cb = QCheckBox("Rejouer automatiquement")
+        # Self-playing
+        self._queue_cb = bind_text(QCheckBox(), message('Queue automatically'))
         self._queue_cb.setChecked(bool(cfg.get("auto_queue", False)))
         self._queue_cb.toggled.connect(lambda v: cfg.__setitem__("auto_queue", v))
         autol.addWidget(self._queue_cb)
-        autol.addLayout(_key_row("Touche rejouer :", "queue_key", "key:return"))
-        autol.addLayout(_delay_row("Délai rejouer :", "queue_delay", 5))
+        autol.addLayout(_key_row(message('Queue key:'), "queue_key", "key:return"))
+        autol.addLayout(_delay_row(message('Queue delay:'), "queue_delay", 5))
 
         # Auto freeplay
-        self._freeplay_cb = QCheckBox("Freeplay automatique")
+        self._freeplay_cb = bind_text(QCheckBox(), message('Start Free Play automatically'))
         self._freeplay_cb.setChecked(bool(cfg.get("auto_freeplay", False)))
         self._freeplay_cb.toggled.connect(lambda v: cfg.__setitem__("auto_freeplay", v))
         autol.addWidget(self._freeplay_cb)
-        autol.addLayout(_key_row("Touche freeplay :", "freeplay_key", "key:f"))
-        autol.addLayout(_delay_row("Délai freeplay :", "freeplay_delay", 55))
+        autol.addLayout(_key_row(message('Free Play key:'), "freeplay_key", "key:f"))
+        autol.addLayout(_delay_row(message('Free Play delay:'), "freeplay_delay", 55))
 
         # Auto GG
-        self._agg_cb = QCheckBox("GG automatique")
+        self._agg_cb = bind_text(QCheckBox(), message('Send GG automatically'))
         self._agg_cb.setChecked(bool(cfg.get("auto_gg", False)))
         self._agg_cb.toggled.connect(lambda v: cfg.__setitem__("auto_gg", v))
         autol.addWidget(self._agg_cb)
-        autol.addLayout(_key_row("Touche chat :", "auto_gg_key", "key:t"))
-        autol.addLayout(_delay_row("Délai GG :", "auto_gg_delay", 4))
+        autol.addLayout(_key_row(message('Chat key:'), "auto_gg_key", "key:t"))
+        autol.addLayout(_delay_row(message('GG delay:'), "auto_gg_delay", 4))
         gg_row = QHBoxLayout()
-        gg_row.addWidget(lbl("Texte :", C_TEXT, 10))
+        gg_row.addWidget(lbl(message('Text:'), C_TEXT, 10))
         gg_row.addStretch()
         gg_field = QLineEdit(str(cfg.get("auto_gg_text", "gg")))
         gg_field.setFixedWidth(60)
@@ -947,18 +995,20 @@ class OverlayAutoTab(QWidget):
 
         # Overlay joueurs hotkey
         autol.addWidget(hsep())
-        po_label = lbl("OVERLAY JOUEURS (hotkey)", C_MUTE, 9)
+        po_label = lbl(message('PLAYER OVERLAY (SHORTCUT)'), C_MUTE, 9)
         autol.addWidget(po_label)
-        autol.addLayout(_key_row("Touche :", "players_overlay_key", "key:f7"))
+        autol.addLayout(_key_row(message('Key:'), "players_overlay_key", "key:f7"))
 
-        # Touche hold-to-show
+        # Key hold-to-show
         autol.addWidget(hsep())
-        autol.addWidget(lbl("TOUCHE OVERLAY (maintenir)", C_MUTE, 9))
+        autol.addWidget(lbl(message('OVERLAY KEY (HOLD)'), C_MUTE, 9))
         hk_row = QHBoxLayout()
         self._hk_display = QLabel(_overlay_hotkey_display(self.app.config))
+        refresh_on_language_change(self._hk_display, "overlay_key", lambda:
+                                   self._hk_display.setText(_overlay_hotkey_display(self.app.config)))
         self._hk_display.setFixedWidth(160)
         self._hk_display.setStyleSheet(f"background:{C_BG3};color:{C_TEXT};border-radius:4px;padding:4px 8px;font-size:10px;border:none;")
-        hk_bind_btn = QPushButton("Configurer")
+        hk_bind_btn = bind_text(QPushButton(), message('Configure'))
         hk_bind_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         hk_bind_btn.setStyleSheet(
             f"QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:4px;padding:4px 8px;font-size:9px;font-weight:700;}}"
@@ -971,7 +1021,7 @@ class OverlayAutoTab(QWidget):
 
         root.addWidget(auto_card)
 
-        # Restaurer l'état sauvegardé
+        # Restore Saved Status
         self._ctrl_active = cfg.get("controller_overlay_enabled", False)
         self._update_ctrl_btn_style()
         self._set_ctrl_type(cfg.get("controller_overlay_type", "auto"), save=False)
@@ -983,7 +1033,7 @@ class OverlayAutoTab(QWidget):
         self._set_mmr_mode(cfg.get("mmr_display_mode", "both"))
         if cfg.get("overlay_active", False):
             self._toggle(save=False)
-        # Restaurer la teinte sauvegardée (highlight swatch initial)
+        # Restore the saved shade (highlight swatch)
         _saved_hue = int(cfg.get("controller_overlay_hue", -1))
         for sw_hue, sw_btn in self._ctrl_color_swatches.items():
             is_active = sw_hue == _saved_hue
@@ -1000,13 +1050,13 @@ class OverlayAutoTab(QWidget):
             self.app.config.save()
         if self._active:
             self.app.overlay_win.show()
-            self._toggle_btn.setText("■  DÉSACTIVER L'OVERLAY")
+            bind_text(self._toggle_btn, message('■  DISABLE OVERLAY'))
             self._toggle_btn.setStyleSheet(
                 f"QPushButton{{background:{C_ORG};color:#000000;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_ORG_HOVER};}}")
         else:
             self.app.overlay_win.hide()
-            self._toggle_btn.setText("▶  ACTIVER L'OVERLAY")
+            bind_text(self._toggle_btn, message('▶  ENABLE OVERLAY'))
             self._toggle_btn.setStyleSheet(
                 f"QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_BG3_HOVER};}}")
@@ -1029,7 +1079,7 @@ class OverlayAutoTab(QWidget):
                 f"{'' if active else 'QPushButton:hover{color:' + C_TEXT + ';}'}")
 
     def _set_rank_mode(self, mode):
-        """Change la playlist affichée dans l'overlay en jeu."""
+        """Change the playlist displayed in the overlay to play."""
         self.app.config["tab_rank_mode"] = mode
         self.app.config.save()
         self.app.ingame_mmr_overlay._rank_mode = mode
@@ -1046,12 +1096,12 @@ class OverlayAutoTab(QWidget):
 
     def _update_ctrl_btn_style(self):
         if self._ctrl_active:
-            self._ctrl_toggle_btn.setText("🎮  DÉSACTIVER L'OVERLAY MANETTE")
+            bind_text(self._ctrl_toggle_btn, message('🎮  DISABLE CONTROLLER OVERLAY'))
             self._ctrl_toggle_btn.setStyleSheet(
                 f"QPushButton{{background:{C_ORG};color:#000000;border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_ORG_HOVER};}}")
         else:
-            self._ctrl_toggle_btn.setText("🎮  ACTIVER L'OVERLAY MANETTE")
+            bind_text(self._ctrl_toggle_btn, message('🎮  ENABLE CONTROLLER OVERLAY'))
             self._ctrl_toggle_btn.setStyleSheet(
                 f"QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_BG3_HOVER};}}")
@@ -1077,11 +1127,11 @@ class OverlayAutoTab(QWidget):
             )
 
     def _set_ctrl_color(self, hue: int):
-        """Applique une teinte (hue-rotate) à l'overlay manette. hue=-1 = couleur d'origine."""
+        """Apply a hue-rotate to the overlay controller. hue=-1 = original color."""
         self.app.config["controller_overlay_hue"] = hue
         self.app.config.save()
-        # Mise à jour label
-        self._ctrl_hue_val.setText(f"{hue}°" if hue >= 0 else "Défaut")
+        # Updating label
+        bind_text(self._ctrl_hue_val, f"{hue}°" if hue >= 0 else message("Default"))
         if hasattr(self, '_ctrl_hue_slider') and self._ctrl_hue_slider.value() != hue:
             self._ctrl_hue_slider.blockSignals(True)
             self._ctrl_hue_slider.setValue(max(-1, min(360, hue)))
@@ -1090,7 +1140,7 @@ class OverlayAutoTab(QWidget):
         for sw_hue, sw_btn in self._ctrl_color_swatches.items():
             is_active = sw_hue == hue
             cur = sw_btn.styleSheet()
-            # Remplacer la bordure
+            # Replace the border
             if is_active:
                 new_ss = cur.replace("border:2px solid transparent;", "border:2px solid white;")
             else:
@@ -1101,7 +1151,7 @@ class OverlayAutoTab(QWidget):
             self.app.controller_overlay.apply_color(hue, self.app.config.get("controller_overlay_brightness", 100))
 
     def _set_ctrl_brightness(self, value: int):
-        """Applique une luminosité à l'overlay manette."""
+        """Apply brightness to the overlay controller."""
         self.app.config["controller_overlay_brightness"] = value
         self.app.config.save()
         self._ctrl_bright_val.setText(f"{value}%")
@@ -1110,7 +1160,7 @@ class OverlayAutoTab(QWidget):
             self.app.controller_overlay.apply_color(hue, value)
 
     def _apply_ball_obs_flags(self):
-        """Applique mode capture OBS + épinglage à l'overlay vitesse (créé à la volée)."""
+        """Apply OBS capture mode + overlay pinning speed (created on the fly)."""
         if self._ball_overlay_win is None:
             return
         obs_mode = self.app.config.get("obs_capture_mode", False)
@@ -1122,7 +1172,7 @@ class OverlayAutoTab(QWidget):
                                     obs_mode, on_top=on_top)
 
     def _restore_ball_overlay(self):
-        """Restaure l'overlay vitesse au démarrage sans toggle (utilise l'état sauvegardé)."""
+        """Restores overlay speed on boot without toggle (use saved state)."""
         if self._ball_overlay_win is None:
             from ui.ball_speed_overlay import BallSpeedOverlay
             self._ball_overlay_win = BallSpeedOverlay(self.app.signals, self.app.config)
@@ -1136,7 +1186,7 @@ class OverlayAutoTab(QWidget):
                 self._ball_overlay_win.move(int(x), int(y))
             self._apply_ball_obs_flags()
         self._ball_overlay_win.show()
-        self._ball_ovl_btn.setText("⚽  DÉSACTIVER OVERLAY VITESSE")
+        bind_text(self._ball_ovl_btn, message('⚽  DISABLE BALL SPEED OVERLAY'))
         self._ball_ovl_btn.setStyleSheet(
             f"QPushButton{{background:{C_ORG};color:#000000;border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;}}"
             f"QPushButton:hover{{background:{C_ORG_HOVER};}}")
@@ -1160,56 +1210,62 @@ class OverlayAutoTab(QWidget):
                     self._ball_overlay_win.move(int(x), int(y))
                 self._apply_ball_obs_flags()
             self._ball_overlay_win.show()
-            self._ball_ovl_btn.setText("⚽  DÉSACTIVER OVERLAY VITESSE")
+            bind_text(self._ball_ovl_btn, message('⚽  DISABLE BALL SPEED OVERLAY'))
             self._ball_ovl_btn.setStyleSheet(
                 f"QPushButton{{background:{C_ORG};color:#000000;border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_ORG_HOVER};}}")
         else:
             if self._ball_overlay_win:
                 self._ball_overlay_win.hide()
-            self._ball_ovl_btn.setText("⚽  ACTIVER L'OVERLAY VITESSE")
+            bind_text(self._ball_ovl_btn, message('⚽  ENABLE BALL SPEED OVERLAY'))
             self._ball_ovl_btn.setStyleSheet(
                 f"QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_BG3_HOVER};}}")
 
     def _on_ball_speed(self, kmh: float):
-        # Throttlé : ne pas rafraîchir le QLabel + barre plus de ~15 fois/sec
+        # Limit updates to the speed label and bar to roughly 15 per second.
         now = time.time()
         if hasattr(self, '_ball_speed_last_ui') and now - self._ball_speed_last_ui < 0.065:
             return
         self._ball_speed_last_ui = now
-        decimals = int(self.app.config.get("ball_speed_decimals", 2))
-        self._ball_speed_val.setText(f"{kmh:.{decimals}f}")
+        self._last_ball_speed = kmh
+        self._refresh_ball_speed_text()
         self._ball_speed_bar.setValue(min(216, int(kmh)))
 
+    def _refresh_ball_speed_text(self):
+        if hasattr(self, "_last_ball_speed"):
+            decimals = int(self.app.config.get("ball_speed_decimals", 2))
+            self._ball_speed_val.setText(number(self._last_ball_speed, decimals))
+
     def _set_ball_decimals(self, val: int):
-        """Change le nombre de décimales affiché sur l'overlay vitesse."""
+        """Change the number of decimal places displayed on the overlay speed."""
         self.app.config["ball_speed_decimals"] = val
         self.app.config.save()
         self._highlight_ball_decimals(val)
-        # Met à jour l'overlay live si actif (via setter direct)
+        self._refresh_ball_speed_text()
+        # Updates the live overlay so active (via setter direct)
         if self._ball_overlay_win is not None:
             self._ball_overlay_win.set_decimals(val)
 
     def _reset_overlays_positions(self):
-        """Remet tous les overlays au centre de l'écran."""
+        """Put all the overlays back in the center of the screen."""
         from PyQt6.QtWidgets import QApplication
         screen = QApplication.primaryScreen().geometry()
         cx = screen.width() // 2
         cy = screen.height() // 2
 
-        # Overlay vitesse balle
+        # Overlay speed ball
         self.app.config["pos_ball_overlay"] = (cx / screen.width(), cy / screen.height())
         if self._ball_overlay_win is not None:
             self._ball_overlay_win.move(cx - self._ball_overlay_win.width() // 2,
                                         cy - self._ball_overlay_win.height() // 2)
 
-        # Overlay principal
+        # Main overlay
         if hasattr(self.app, 'overlay_win') and self.app.overlay_win is not None:
             self.app.overlay_win.move(cx - self.app.overlay_win.width() // 2,
                                       cy - self.app.overlay_win.height() // 2)
 
-        # Overlay manette
+        # Overlay controller
         if hasattr(self.app, 'controller_overlay') and self.app.controller_overlay is not None:
             self.app.controller_overlay.move(cx - self.app.controller_overlay.width() // 2,
                                              cy - self.app.controller_overlay.height() // 2)
@@ -1220,10 +1276,10 @@ class OverlayAutoTab(QWidget):
                                              cy - self.app.ingame_mmr_overlay.height() // 2)
 
         self.app.config.save()
-        self.app.signals.log_event.emit("✓ Positions des overlays réinitialisées au centre")
+        self.app.signals.log_event.emit(tr('✓ Overlay positions reset to the center'))
 
     def _highlight_ball_decimals(self, val: int):
-        """Met en surbrillance le bouton de décimales sélectionné."""
+        """Highlight the selected decimal button."""
         for d, b in self._ball_dec_btns.items():
             active = d == val
             b.setStyleSheet(
@@ -1251,22 +1307,22 @@ class OverlayAutoTab(QWidget):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  ONGLET 3 : PARAMÈTRES (SoundTab + SettingsTab fusionnés)
+#  NUCLEAR 3: PARAMETERS (SoundTab + SettingsTab merged)
 # ═══════════════════════════════════════════════════════════════════════════
 _SOUND_EVENTS = [
-    ("developer_detected", "Développeur connu dans le match"),
-    ("goal_scored",   "🎯  But marqué"),
-    ("goal_conceded", "💀  But encaissé"),
-    ("crossbar",      "🏐  Poteau / Barre"),
-    ("demo_me",       "💥  Démoli (toi)"),
-    ("demo_opponent", "🔥  Démolition adverse"),
-    ("epic_save",     "🧤  Epic Save"),
-    ("save",          "🛡  Save"),
+    ("developer_detected", message("Known developer in the match")),
+    ("goal_scored",   message("🎯  Goal scored")),
+    ("goal_conceded", message("💀  Goal conceded")),
+    ("crossbar",      message("🏐  Post / crossbar")),
+    ("demo_me",       message("💥  You were demolished")),
+    ("demo_opponent", message("🔥  Opponent demolished")),
+    ("epic_save",     message("🧤  Epic save")),
+    ("save",          message("🛡  Save")),
 ]
 
 
 class SettingsTab(QWidget):
-    """Paramètres : joueur, mode streamer, anti-smurf, overlay résultat, OBS, webhook, sons, statsAPI."""
+    """Settings: player, streamer mode, anti-smurf, overlay result, OBS, webhook, sounds, statsAPI."""
 
     def __init__(self, app_ref):
         super().__init__()
@@ -1280,15 +1336,15 @@ class SettingsTab(QWidget):
         root.setContentsMargins(24, 18, 24, 24)
         root.setSpacing(14)
 
-        # ── JOUEUR ────────────────────────────────────────────────────────
-        root.addWidget(lbl("JOUEUR", C_BLUE, 9, True))
+        # ── PLAYER ────────────────────────────────────────────────────────
+        root.addWidget(lbl(message('PLAYER'), C_BLUE, 9, True))
         player_card = card()
         pl = QVBoxLayout(player_card)
         pl.setContentsMargins(14, 10, 14, 10)
         pl.setSpacing(8)
 
         row_plat = QHBoxLayout()
-        row_plat.addWidget(lbl("Plateforme :", C_TEXT, 10))
+        row_plat.addWidget(lbl(message('Platform:'), C_TEXT, 10))
         self._platform = QComboBox()
         self._platform.addItems(["epic", "steam", "ps4", "xbox", "switch"])
         self._platform.setCurrentText(self.app.config["platform"])
@@ -1299,7 +1355,7 @@ class SettingsTab(QWidget):
         self._platform.currentTextChanged.connect(self._on_platform_changed)
 
         row_user = QHBoxLayout()
-        self._username_lbl = lbl("Pseudo :", C_TEXT, 10)
+        self._username_lbl = lbl(message('Username:'), C_TEXT, 10)
         row_user.addWidget(self._username_lbl)
         self._username = QLineEdit(self.app.config["username"])
         self._username.setFixedWidth(200)
@@ -1308,20 +1364,18 @@ class SettingsTab(QWidget):
         pl.addLayout(row_user)
         self._on_platform_changed(self._platform.currentText())
 
-        # ── Compte reconnu automatiquement ────────────────────────────────
+        # ── Automatically recognized account ────────────────────────────────
         pl.addWidget(hsep())
         acc_row = QHBoxLayout()
         acc_col = QVBoxLayout()
         acc_col.setSpacing(2)
-        acc_col.addWidget(lbl("COMPTE DÉTECTÉ", C_MUTE, 8, True))
+        acc_col.addWidget(lbl(message('DETECTED ACCOUNT'), C_MUTE, 8, True))
         self._account_lbl = lbl("—", C_TEXT, 10, bold=True)
         acc_col.addWidget(self._account_lbl)
         acc_row.addLayout(acc_col)
         acc_row.addStretch()
-        self._forget_btn = btn("Changer de compte", bg=C_BG3, size=9)
-        self._forget_btn.setToolTip(
-            "Oublie le compte mémorisé et le MMR associé.\n"
-            "Rejoins une partie pour en détecter un nouveau.")
+        self._forget_btn = btn(message('Change account'), bg=C_BG3, size=9)
+        bind_text(self._forget_btn, message('Forget the remembered account and its MMR.\nJoin a match to detect a new account.'), 'setToolTip')
         self._forget_btn.clicked.connect(self._forget_account)
         acc_row.addWidget(self._forget_btn)
         pl.addLayout(acc_row)
@@ -1333,14 +1387,14 @@ class SettingsTab(QWidget):
         root.addWidget(player_card)
 
         # ── APPLICATION ───────────────────────────────────────────────────
-        root.addWidget(lbl("APPLICATION", C_BLUE, 9, True))
+        root.addWidget(lbl(message('APPLICATION'), C_BLUE, 9, True))
         app_card = card()
         al = QVBoxLayout(app_card)
         al.setContentsMargins(14, 10, 14, 10)
         al.setSpacing(8)
 
         from services.startup import is_enabled as _startup_is_enabled
-        self._startup_cb = QCheckBox("Lancer BakkyTrack au démarrage de Windows")
+        self._startup_cb = bind_text(QCheckBox(), message('Launch BakkyTrack when Windows starts'))
         self._startup_cb.setChecked(_startup_is_enabled())
         self._startup_cb.toggled.connect(self._on_startup_toggled)
         al.addWidget(self._startup_cb)
@@ -1349,21 +1403,21 @@ class SettingsTab(QWidget):
         al.addWidget(self._startup_hint)
 
         al.addWidget(hsep())
-        al.addWidget(lbl("DOSSIER ROCKET LEAGUE", C_MUTE, 8, True))
+        al.addWidget(lbl(message('ROCKET LEAGUE FOLDER'), C_MUTE, 8, True))
         rl_row = QHBoxLayout()
         self._rl_path = QLineEdit(self.app.config.get("rl_install_path", ""))
-        self._rl_path.setPlaceholderText("Détection automatique")
+        bind_text(self._rl_path, message('Automatic detection'), 'setPlaceholderText')
         self._rl_path.setReadOnly(True)
-        browse_btn = btn("Parcourir…", bg=C_BG3, size=9)
+        browse_btn = btn(message('Browse…'), bg=C_BG3, size=9)
         browse_btn.clicked.connect(self._browse_rl_path)
-        detect_btn = btn("Détecter", bg=C_BG3, size=9)
+        detect_btn = btn(message('Detect'), bg=C_BG3, size=9)
         detect_btn.clicked.connect(self._detect_rl_path)
         rl_row.addWidget(self._rl_path, 1)
         rl_row.addWidget(browse_btn)
         rl_row.addWidget(detect_btn)
         al.addLayout(rl_row)
         self._rl_path_hint = lbl(
-            "Laisse vide pour que BakkyTrack cherche seul (Steam, Epic, jeu en cours).",
+            message('Leave blank to let BakkyTrack look for it (Steam, Epic or the running game).'),
             C_MUTE, 8)
         al.addWidget(self._rl_path_hint)
         root.addWidget(app_card)
@@ -1373,13 +1427,13 @@ class SettingsTab(QWidget):
         stl = QVBoxLayout(streamer_card)
         stl.setContentsMargins(14, 10, 14, 10)
         stl.setSpacing(6)
-        stl.addWidget(lbl("MODE STREAMER", C_MUTE, 9))
-        self._streamer_btn = btn("🎥  ACTIVER LE MODE STREAMER", bg=C_BG3, fg=C_TEXT, size=10)
+        stl.addWidget(lbl(message('STREAMER MODE'), C_MUTE, 9))
+        self._streamer_btn = btn(message('🎥  ENABLE STREAMER MODE'), bg=C_BG3, fg=C_TEXT, size=10)
         self._streamer_btn.setFixedHeight(34)
         self._streamer_btn.clicked.connect(self._toggle_streamer)
         stl.addWidget(self._streamer_btn)
         mute_row = QHBoxLayout()
-        mute_row.addWidget(lbl("Couper le son hors partie", C_TEXT, 10))
+        mute_row.addWidget(lbl(message('Mute audio outside matches'), C_TEXT, 10))
         self._streamer_mute_chk = QCheckBox()
         self._streamer_mute_chk.setChecked(self.app.config.get("streamer_mute_audio", True))
         self._streamer_mute_chk.stateChanged.connect(self._on_streamer_mute_changed)
@@ -1395,9 +1449,9 @@ class SettingsTab(QWidget):
         sml = QVBoxLayout(smurf_card)
         sml.setContentsMargins(14, 10, 14, 10)
         sml.setSpacing(6)
-        sml.addWidget(lbl("ANTI-SMURF", C_MUTE, 9))
+        sml.addWidget(lbl(message('SMURF DETECTION'), C_MUTE, 9))
         smurf_row = QHBoxLayout()
-        smurf_row.addWidget(lbl("Détection des smurfs", C_TEXT, 10))
+        smurf_row.addWidget(lbl(message('Detect smurfs'), C_TEXT, 10))
         self._smurf_cb = QCheckBox()
         self._smurf_cb.setChecked(bool(self.app.config.get("smurf_detection_enabled", True)))
         self._smurf_cb.toggled.connect(lambda v: self.app.config.__setitem__("smurf_detection_enabled", v))
@@ -1406,17 +1460,17 @@ class SettingsTab(QWidget):
         sml.addLayout(smurf_row)
         root.addWidget(smurf_card)
 
-        # Comptes vérifiés : la Stats API identifie les joueurs du match,
-        # mais ne publie ni leur titre Developer ni leur présence globale.
+        # Audited accounts: Stats API identifies players in the game, but
+        # does not publish their Developer title or global presence.
         dev_card = card()
         devl = QVBoxLayout(dev_card)
         devl.setContentsMargins(14, 10, 14, 10)
         devl.setSpacing(6)
-        devl.addWidget(lbl("DÉTECTION DÉVELOPPEUR", C_MUTE, 9, True))
-        devl.addWidget(lbl("Un identifiant vérifié par ligne : Epic|id|0 ; nom ou Steam|id|0 ; nom", C_TEXT, 9))
+        devl.addWidget(lbl(message('DEVELOPER DETECTION'), C_MUTE, 9, True))
+        devl.addWidget(lbl(message('One verified ID per line: Epic|id|0 ; name or Steam|id|0 ; name'), C_TEXT, 9))
         self._developer_accounts_edit = QPlainTextEdit(
             self.app.config.get("developer_accounts", ""))
-        self._developer_accounts_edit.setPlaceholderText("Epic|identifiant|0 ; nom du développeur")
+        bind_text(self._developer_accounts_edit, message('Epic|id|0 ; developer name'), 'setPlaceholderText')
         self._developer_accounts_edit.setFixedHeight(75)
         self._developer_accounts_edit.textChanged.connect(self._on_developer_accounts_changed)
         devl.addWidget(self._developer_accounts_edit)
@@ -1426,46 +1480,51 @@ class SettingsTab(QWidget):
         self.update_developer_status({})
         root.addWidget(dev_card)
 
-        # ── OVERLAY RÉSULTAT ──────────────────────────────────────────────
+        # ── OVERLAY RESULT ──────────────────────────────────────────────
         result_card = card()
         rl = QVBoxLayout(result_card)
         rl.setContentsMargins(14, 10, 14, 10)
         rl.setSpacing(6)
-        rl.addWidget(lbl("OVERLAY VICTOIRE / DÉFAITE", C_MUTE, 9))
+        rl.addWidget(lbl(message('WIN / LOSS OVERLAY'), C_MUTE, 9))
         r_on = QHBoxLayout()
-        r_on.addWidget(lbl("Activer", C_TEXT, 10))
+        r_on.addWidget(lbl(message('Enable'), C_TEXT, 10))
         self._result_overlay_enabled = QCheckBox()
         self._result_overlay_enabled.setChecked(self.app.config.get("result_overlay_enabled", True))
         r_on.addStretch()
         r_on.addWidget(self._result_overlay_enabled)
         rl.addLayout(r_on)
         r_th = QHBoxLayout()
-        r_th.addWidget(lbl("Thème :", C_TEXT, 10))
+        r_th.addWidget(lbl(message('Theme:'), C_TEXT, 10))
         self._result_theme = QComboBox()
-        self._result_theme.addItems(["auto", "rl_classic", "victory", "defeat", "neon", "dark_minimal"])
-        self._result_theme.setCurrentText(self.app.config.get("result_overlay_theme", "auto"))
-        self._result_theme.setFixedWidth(130)
+        for key, label in (
+            ("auto", message("Automatic")), ("rl_classic", message("Rocket League Classic")),
+            ("victory", message("Victory")), ("defeat", message("Defeat")),
+            ("neon", message("Neon")), ("dark_minimal", message("Dark Minimal")),
+        ):
+            add_combo_item(self._result_theme, label, key)
+        self._result_theme.setCurrentIndex(
+            max(0, self._result_theme.findData(self.app.config.get("result_overlay_theme", "auto"))))
         r_th.addStretch()
         r_th.addWidget(self._result_theme)
         rl.addLayout(r_th)
         root.addWidget(result_card)
 
-        # ── INTÉGRATIONS ──────────────────────────────────────────────────
-        root.addWidget(lbl("INTÉGRATIONS", C_BLUE, 9, True))
+        # ── INTEGRATIONS ──────────────────────────────────────────────────
+        root.addWidget(lbl(message('INTEGRATIONS'), C_BLUE, 9, True))
 
         # Webhook Discord
         wh_card = card()
         whl = QVBoxLayout(wh_card)
         whl.setContentsMargins(14, 10, 14, 10)
         whl.setSpacing(6)
-        whl.addWidget(lbl("WEBHOOK DISCORD", C_MUTE, 9))
-        self._wh_cb = QCheckBox("Envoyer le résultat sur Discord")
+        whl.addWidget(lbl(message('DISCORD WEBHOOK'), C_MUTE, 9))
+        self._wh_cb = bind_text(QCheckBox(), message('Send match results to Discord'))
         self._wh_cb.setChecked(bool(self.app.config.get("webhook_enabled", False)))
         self._wh_cb.toggled.connect(lambda v: self.app.config.__setitem__("webhook_enabled", v))
         whl.addWidget(self._wh_cb)
         wh_edit = QLineEdit(str(self.app.config.get("webhook_url", "")))
         wh_edit.textChanged.connect(lambda v: self.app.config.__setitem__("webhook_url", v))
-        whl.addLayout(self._labeled_row("URL :", wh_edit))
+        whl.addLayout(self._labeled_row(message('URL:'), wh_edit))
         root.addWidget(wh_card)
 
         # OBS
@@ -1473,16 +1532,16 @@ class SettingsTab(QWidget):
         obsl = QVBoxLayout(obs_card)
         obsl.setContentsMargins(14, 10, 14, 10)
         obsl.setSpacing(6)
-        obsl.addWidget(lbl("OBS WEBSOCKET", C_MUTE, 9))
-        self._obs_cb = QCheckBox("Changer de scène OBS automatiquement")
+        obsl.addWidget(lbl(message('OBS WEBSOCKET'), C_MUTE, 9))
+        self._obs_cb = bind_text(QCheckBox(), message('Switch OBS scenes automatically'))
         self._obs_cb.setChecked(bool(self.app.config.get("obs_ws_enabled", False)))
         self._obs_cb.toggled.connect(lambda v: self.app.config.__setitem__("obs_ws_enabled", v))
         obsl.addWidget(self._obs_cb)
         for label, key in [
-            ("Host :", "obs_ws_host"), ("Port :", "obs_ws_port"),
-            ("Password :", "obs_ws_password"),
-            ("Scène en-jeu :", "obs_scene_ingame"),
-            ("Scène lobby :", "obs_scene_outgame"),
+            (message('Host:'), "obs_ws_host"), (message('Port:'), "obs_ws_port"),
+            (message('Password:'), "obs_ws_password"),
+            (message('In-game scene:'), "obs_scene_ingame"),
+            (message('Lobby scene:'), "obs_scene_outgame"),
         ]:
             edit = QLineEdit(str(self.app.config.get(key, "")))
             edit.setStyleSheet(f"background:{C_BG3};color:{C_TEXT};border:1px solid {C_GLASS};border-radius:6px;padding:4px 8px;font-size:10px;")
@@ -1490,37 +1549,37 @@ class SettingsTab(QWidget):
             obsl.addLayout(self._labeled_row(label, edit))
         root.addWidget(obs_card)
 
-        # Épinglage des overlays (pin premier plan)
+        # Overlay pinning (pin foreground)
         pin_card = card()
         pnl = QVBoxLayout(pin_card)
         pnl.setContentsMargins(14, 10, 14, 10)
         pnl.setSpacing(6)
-        pnl.addWidget(lbl("ÉPINGLAGE DES OVERLAYS", C_MUTE, 9))
+        pnl.addWidget(lbl(message('PIN OVERLAYS'), C_MUTE, 9))
         pin_row = QHBoxLayout()
-        pin_row.addWidget(lbl("📌 Toujours au premier plan (pin)", C_TEXT, 10))
+        pin_row.addWidget(lbl(message('📌 Always on top (pin)'), C_TEXT, 10))
         self._pin_cb = QCheckBox()
         self._pin_cb.setChecked(bool(self.app.config.get("overlay_always_on_top", True)))
         self._pin_cb.toggled.connect(self.app.apply_overlay_pin)
         pin_row.addStretch()
         pin_row.addWidget(self._pin_cb)
         pnl.addLayout(pin_row)
-        pnl.addWidget(lbl("Décoché : les overlays peuvent passer derrière les autres fenêtres.", C_MUTE, 8))
+        pnl.addWidget(lbl(message('When off, other windows can cover the overlays.'), C_MUTE, 8))
         root.addWidget(pin_card)
 
-        # Capture des overlays dans OBS
+        # Overlay capture in OBS
         obscap_card = card()
         ocl = QVBoxLayout(obscap_card)
         ocl.setContentsMargins(14, 10, 14, 10)
         ocl.setSpacing(6)
-        ocl.addWidget(lbl("CAPTURE DES OVERLAYS DANS OBS", C_MUTE, 9))
-        self._obscap_cb = QCheckBox("Rendre les overlays capturables (Capture de fenêtre)")
+        ocl.addWidget(lbl(message('CAPTURE OVERLAYS IN OBS'), C_MUTE, 9))
+        self._obscap_cb = bind_text(QCheckBox(), message('Allow overlay capture (Window Capture)'))
         self._obscap_cb.setChecked(bool(self.app.config.get("obs_capture_mode", False)))
         self._obscap_cb.toggled.connect(self.app.apply_obs_capture_mode)
         ocl.addWidget(self._obscap_cb)
-        ocl.addWidget(lbl("Overlays concernés : Stats MMR, MMR in-game (TAB), Manette, Vitesse balle.", C_MUTE, 8))
-        ocl.addWidget(lbl("Dans OBS : Source « Capture de fenêtre » → fenêtre « BakkyTrack Overlay - … »", C_MUTE, 8))
-        ocl.addWidget(lbl("→ Méthode « Windows 10 (1903+) » + cocher « Autoriser la transparence ».", C_MUTE, 8))
-        ocl.addWidget(lbl("Note : en mode capture, les overlays apparaissent dans la barre des tâches.", C_MUTE, 8))
+        ocl.addWidget(lbl(message('Supported overlays: MMR stats, in-game MMR (TAB), controller and ball speed.'), C_MUTE, 8))
+        ocl.addWidget(lbl(message('In OBS: Window Capture source → “BakkyTrack Overlay - …” window'), C_MUTE, 8))
+        ocl.addWidget(lbl(message('Select the Windows 10 (1903+) method and allow transparency.'), C_MUTE, 8))
+        ocl.addWidget(lbl(message('In capture mode, overlays appear in the taskbar.'), C_MUTE, 8))
         root.addWidget(obscap_card)
 
         # ── STATSAPI ──────────────────────────────────────────────────────
@@ -1529,16 +1588,16 @@ class SettingsTab(QWidget):
         al.setContentsMargins(14, 10, 14, 10)
         al.setSpacing(6)
         al.addWidget(lbl("STATSAPI", C_GREEN, 9, True))
-        al.addWidget(lbl("Configure le fichier avant de lancer RL :", C_TEXT, 9))
+        al.addWidget(lbl(message('Configure this file before launching Rocket League:'), C_TEXT, 9))
         al.addWidget(lbl("TAGame\\Config\\DefaultStatsAPI.ini", C_GOLD, 9, True))
         ini_preview = QTextEdit()
         ini_preview.setReadOnly(True)
         ini_preview.setFixedHeight(50)
         ini_preview.setText("[TAGame.MatchStatsExporter_TA]\nPacketSendRate=15\nPort=49123")
         al.addWidget(ini_preview)
-        open_btn = btn("📂 Ouvrir dossier Config RL", bg=C_BG3, size=9)
+        open_btn = btn(message('📂 Open Rocket League config folder'), bg=C_BG3, size=9)
         open_btn.clicked.connect(self._open_rl_config)
-        auto_btn = btn("⚡ Configurer auto", bg=C_GREEN, fg="#000000", size=9)
+        auto_btn = btn(message('⚡ Configure automatically'), bg=C_GREEN, fg="#000000", size=9)
         auto_btn.clicked.connect(self._auto_configure_ini)
         btn_row = QHBoxLayout()
         btn_row.addWidget(open_btn)
@@ -1550,13 +1609,13 @@ class SettingsTab(QWidget):
         root.addWidget(api_card)
 
         # ── SONS ──────────────────────────────────────────────────────────
-        root.addWidget(lbl("SONS", C_BLUE, 9, True))
+        root.addWidget(lbl(message('SOUNDS'), C_BLUE, 9, True))
 
         vol_card = card()
         vl = QVBoxLayout(vol_card)
         vl.setContentsMargins(14, 10, 14, 10)
         vl.setSpacing(6)
-        vl.addWidget(lbl("Volume global", C_MUTE, 9))
+        vl.addWidget(lbl(message('Master volume'), C_MUTE, 9))
         vol_row = QHBoxLayout()
         vol_icon = lbl("🔈", C_TEXT, 12)
         self._vol_slider = QSlider(Qt.Orientation.Horizontal)
@@ -1584,13 +1643,13 @@ class SettingsTab(QWidget):
             cl = QVBoxLayout(c)
             cl.setContentsMargins(14, 8, 14, 8)
             cl.setSpacing(4)
-            cb = QCheckBox(label)
+            cb = bind_text(QCheckBox(), label)
             cb.setChecked(bool(self.app.config.get(cfg_en, True)))
             cb.toggled.connect(lambda v, k=cfg_en: self.app.config.__setitem__(k, v))
             cl.addWidget(cb)
             file_row = QHBoxLayout()
             field = QLineEdit(self.app.config.get(cfg_file, ""))
-            field.setPlaceholderText("son.wav")
+            bind_text(field, message('sound.wav'), 'setPlaceholderText')
             field.setStyleSheet(f"background:{C_BG3};color:{C_TEXT};border:1px solid {C_GLASS};border-radius:6px;padding:3px 8px;font-size:9px;")
             field.textChanged.connect(lambda v, k=cfg_file: self.app.config.__setitem__(k, v.strip()))
             browse_btn = QPushButton("📂")
@@ -1618,8 +1677,8 @@ class SettingsTab(QWidget):
             cl.addLayout(file_row)
             root.addWidget(c)
 
-        # ── Bouton de sauvegarde ──────────────────────────────────────────
-        save_btn = btn("💾  Sauvegarder les paramètres", bg=C_BLUE, fg=C_TEXT, size=11)
+        # ── Backup button ──────────────────────────────────────────
+        save_btn = btn(message('💾  Save settings'), bg=C_BLUE, fg=C_TEXT, size=11)
         save_btn.setFixedHeight(38)
         save_btn.clicked.connect(self._save_all)
         root.addWidget(save_btn)
@@ -1634,17 +1693,18 @@ class SettingsTab(QWidget):
         self.app.players_overlay_win.update_players(self.app.match.current_players)
 
     def update_developer_status(self, found):
+        self._developers_for_display = found
         accounts = parse_developer_accounts(self.app.config.get("developer_accounts", ""))
         if not accounts:
-            self._developer_status.setText("Aucun compte renseigné. Statut en ligne indisponible.")
+            bind_text(self._developer_status, message('No accounts added. Online status unavailable.'))
             return
         lines = []
         for key, label in accounts.items():
             if key in found:
-                lines.append(f"{found[key]} : dans ta partie")
+                lines.append(tr("{name}: in your match", name=found[key]))
             else:
-                lines.append(f"{label} : statut en ligne inconnu")
-        self._developer_status.setText("\n".join(lines))
+                lines.append(tr("{name}: online status unknown", name=label))
+        bind_text(self._developer_status, "\n".join(lines))
 
     def _labeled_row(self, label_text, widget):
         row = QHBoxLayout()
@@ -1668,21 +1728,21 @@ class SettingsTab(QWidget):
 
     def _update_streamer_btn(self):
         if self._streamer_active:
-            self._streamer_btn.setText("🎥  DÉSACTIVER LE MODE STREAMER")
+            bind_text(self._streamer_btn, message('🎥  DISABLE STREAMER MODE'))
             self._streamer_btn.setStyleSheet(
                 f"QPushButton{{background:{C_ORG};color:#000000;border:none;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_ORG_HOVER};}}")
-            self._streamer_hint.setText("✓  Barre noire active + son coupé")
+            bind_text(self._streamer_hint, message('✓  Black bar active and audio muted'))
         else:
-            self._streamer_btn.setText("🎥  ACTIVER LE MODE STREAMER")
+            bind_text(self._streamer_btn, message('🎥  ENABLE STREAMER MODE'))
             self._streamer_btn.setStyleSheet(
                 f"QPushButton{{background:{C_BG3};color:{C_TEXT};border:none;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:700;}}"
                 f"QPushButton:hover{{background:{C_BG3_HOVER};}}")
-            self._streamer_hint.setText("")
+            bind_text(self._streamer_hint, "")
 
-    # ── COMPTE ───────────────────────────────────────────────────────────
+    # ── ACCOUNT ───────────────────────────────────────────────────────────
     def _refresh_account_label(self):
-        """Affiche le compte mémorisé, avec sa plateforme si elle est connue."""
+        """Display the stored account, with its platform if known."""
         cfg = self.app.config
         name = (cfg.get("last_detected_name") or "").strip()
         pid = (cfg.get("last_detected_primary_id") or "").strip()
@@ -1700,12 +1760,11 @@ class SettingsTab(QWidget):
 
     def _forget_account(self):
         from PyQt6.QtWidgets import QMessageBox
-        name = self.app.config.get("last_detected_name") or "ce compte"
+        name = self.app.config.get("last_detected_name") or tr("this account")
         answer = QMessageBox.question(
-            self, "Changer de compte",
-            f"Oublier {name} ?\n\n"
-            "Le pseudo mémorisé et les MMR en cache seront effacés. "
-            "Rejoins une partie pour détecter un nouveau compte.",
+            self, tr('Change account'),
+            tr("Forget {name}?\n\nThe remembered username and cached MMR will be cleared. "
+               "Join a match to detect a new account.", name=name),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
@@ -1720,43 +1779,42 @@ class SettingsTab(QWidget):
     def _on_startup_toggled(self, checked: bool):
         from services.startup import set_enabled, is_enabled
         if not set_enabled(checked):
-            # Remet la case dans son état réel sans re-déclencher le signal
+            # Re-set the box in its actual state without re-switching the signal
             self._startup_cb.blockSignals(True)
             self._startup_cb.setChecked(is_enabled())
             self._startup_cb.blockSignals(False)
-            self._startup_hint.setText("⚠ Impossible de modifier le démarrage automatique.")
+            bind_text(self._startup_hint, message('⚠ Could not change automatic startup.'))
             self._startup_hint.setStyleSheet(
                 f"color:{C_ORG};font-size:8px;background:transparent;")
             return
         self.app.config["launch_at_startup"] = checked
         self.app.config.save()
-        self._startup_hint.setText(
-            "✓ BakkyTrack démarrera avec Windows." if checked else "")
+        bind_text(self._startup_hint, message("✓ BakkyTrack will start with Windows.") if checked else "")
         self._startup_hint.setStyleSheet(
             f"color:{C_GREEN};font-size:8px;background:transparent;")
 
     def _browse_rl_path(self):
         from PyQt6.QtWidgets import QFileDialog
         chosen = QFileDialog.getExistingDirectory(
-            self, "Dossier d'installation de Rocket League",
+            self, tr('Rocket League installation folder'),
             self._rl_path.text() or "C:/")
         if chosen:
             self._set_rl_path(chosen)
 
     def _detect_rl_path(self):
-        """Relance la détection automatique et affiche ce qui a été trouvé."""
+        """Re-launch automatic detection and display what has been found."""
         self.app.config["rl_install_path"] = ""
         try:
             found = self.app._find_rl_config_dirs()
         except Exception as e:
             found = []
-            self.app.signals.log_event.emit(f"[API] Détection : {str(e)[:60]}")
+            self.app.signals.log_event.emit(tr('[API] Detection failed: {error}', error=str(e)[:60]))
         self._rl_path.setText("")
         if found:
-            self._rl_path_hint.setText(f"✓ Trouvé : {found[0]}")
+            bind_text(self._rl_path_hint, message("✓ Found: {path}", path=found[0]))
             color = C_GREEN
         else:
-            self._rl_path_hint.setText("⚠ Introuvable — utilise « Parcourir… ».")
+            bind_text(self._rl_path_hint, message('⚠ Folder not found. Use Browse to select it.'))
             color = C_ORG
         self._rl_path_hint.setStyleSheet(
             f"color:{color};font-size:8px;background:transparent;")
@@ -1769,20 +1827,19 @@ class SettingsTab(QWidget):
         self.app.config.save()
         ok = (os.path.isdir(os.path.join(path, "TAGame", "Config"))
               or os.path.basename(path).lower() == "config")
-        self._rl_path_hint.setText(
-            "✓ Dossier valide." if ok
-            else "⚠ TAGame\\Config introuvable ici — vérifie le dossier.")
+        bind_text(self._rl_path_hint, message("✓ Valid folder.") if ok
+                  else message("⚠ TAGame\\Config was not found here. Check the folder."))
         self._rl_path_hint.setStyleSheet(
             f"color:{C_GREEN if ok else C_ORG};font-size:8px;background:transparent;")
 
     # ── PLATFORM ─────────────────────────────────────────────────────────
     def _on_platform_changed(self, platform):
         if platform == "steam":
-            self._username_lbl.setText("Steam ID (64-bit) :")
-            self._username.setPlaceholderText("76561198012345678")
+            bind_text(self._username_lbl, message('Steam ID (64-bit):'))
+            bind_text(self._username, "76561198012345678", "setPlaceholderText")
         else:
-            self._username_lbl.setText("Pseudo :")
-            self._username.setPlaceholderText("MonPseudo#1234")
+            bind_text(self._username_lbl, message('Username:'))
+            bind_text(self._username, message('MyUsername#1234'), 'setPlaceholderText')
 
     # ── RL CONFIG ─────────────────────────────────────────────────────────
     def _find_rl_config_dirs(self):
@@ -1816,20 +1873,21 @@ class SettingsTab(QWidget):
                     f.write(ini_content)
                 found.append(ini_path)
             except Exception as e:
-                self._ini_status.setText(f"Erreur: {e}")
+                bind_text(self._ini_status, message("Error: {error}", error=e))
                 return
         if found:
             self._ini_status.setStyleSheet(f"color:{C_GREEN};font-size:9px;")
-            self._ini_status.setText(f"✓  Configuré dans {len(found)} dossier(s)")
+            bind_text(self._ini_status, message("✓ Configured in %n folder(s)", n=len(found)))
         else:
             self._ini_status.setStyleSheet(f"color:{C_ORG};font-size:9px;")
-            self._ini_status.setText("⚠  Dossier RL introuvable")
-        QTimer.singleShot(5000, lambda: self._ini_status.setText(""))
+            bind_text(self._ini_status, message('⚠  Rocket League folder not found'))
+        QTimer.singleShot(5000, lambda: bind_text(self._ini_status, ""))
 
     # ── SOUND ─────────────────────────────────────────────────────────────
     def _browse(self, field, cfg_key):
         import os as _os
-        path, _ = QFileDialog.getOpenFileName(self, "Choisir un son", "", "Audio (*.wav *.mp3 *.ogg *.flac);;Tous (*)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr('Choose a sound'), "", tr("Audio (*.wav *.mp3 *.ogg *.flac);;All files (*)"))
         if path:
             rel = _os.path.relpath(path, _get_app_dir())
             if not rel.startswith(".."):
@@ -1843,10 +1901,10 @@ class SettingsTab(QWidget):
         self.app.config["platform"] = self._platform.currentText()
         self.app.config["username"] = self._username.text().strip()
         self.app.config["result_overlay_enabled"] = self._result_overlay_enabled.isChecked()
-        self.app.config["result_overlay_theme"] = self._result_theme.currentText()
+        self.app.config["result_overlay_theme"] = self._result_theme.currentData()
         self.app.config.save()
-        self._save_lbl.setText("✓  Sauvegardé !")
-        QTimer.singleShot(2500, lambda: self._save_lbl.setText(""))
+        bind_text(self._save_lbl, message('✓  Saved!'))
+        QTimer.singleShot(2500, lambda: bind_text(self._save_lbl, ""))
         self.app.fetch_mmr_async(force=True)
 
 

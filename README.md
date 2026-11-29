@@ -1,99 +1,99 @@
 # 📊 BakkyTrack - Ultimate Rocket League Companion Suite
 
-**BakkyTrack** est une suite d'outils et d'automatisation ultra-complète conçue en Python (PyQt6) pour Rocket League sous Windows. Conçu à la fois pour les compétiteurs acharnés et les streamers, il apporte des fonctionnalités avancées dignes de BakkesMod sans compromettre les performances de votre PC.
+**English** · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Translation guide](docs/TRANSLATIONS.md)
 
-L'interface propose un thème clair et un thème sombre, sélectionnables dans la barre de titre. Les nouvelles installations démarrent en thème clair.
+**BakkyTrack** is a comprehensive toolkit and automation suite built in Python (PyQt6) for Rocket League on Windows. Designed for both dedicated competitive players and streamers, it offers advanced features worthy of BakkesMod without compromising your PC's performance.
 
----
+The interface offers light and dark themes, selectable from the title bar. New installations start with the light theme.
 
-## ✨ Fonctionnalités Majeures
-
-### Détection de comptes développeur dans une partie
-
-Dans **Paramètres → Détection développeur**, ajoute un identifiant de compte
-développeur vérifié par ligne, par exemple `Epic|identifiant|0 ; nom`.
-Dans l'overlay joueurs (**F7**), un clic droit sur un joueur copie son
-`PrimaryId`. Vérifie l'identité du compte avant de l'ajouter : un pseudo seul
-ne suffit pas. Quand un compte enregistré rejoint ta partie, BakkyTrack affiche
-`DEV CONNU` près de son nom et joue une alerte une seule fois. Le son est
-personnalisable dans **Paramètres → Sons** ; sans fichier, l'alerte Windows
-est utilisée.
-
-La Stats API locale ne donne ni le titre « Developer » ni la présence globale
-des comptes. « Statut en ligne inconnu » signifie donc qu'un compte n'est pas
-dans ta partie actuelle, pas qu'il est déconnecté.
-
-### 🎮 1. L'Overlay de Scoreboard en Jeu (Touche TAB)
-* **MMR en direct** : Affiche directement le MMR actuel de chaque joueur à côté de son nom sur le tableau des scores natif du jeu (lorsque vous maintenez la touche `TAB`).
-* **Suivi du Peak** : Affiche également le record de MMR atteint par chaque joueur (ex : `peak[1520]`) pour évaluer instantanément le niveau réel de vos adversaires.
-* **Placement Intelligent & Dynamique** : Le positionnement des textes s'adapte automatiquement à votre résolution d'écran (1080p, 1440p, 4K, 21:9) et se cale précisément sur les lignes Bleu et Orange de l'interface Rocket League.
-* **Icônes de Rangs et de Playlists** : Affiche de magnifiques badges de rang et de playlist pour identifier d'un coup d'œil le statut de chacun.
-
-### 🕵️ 2. Détection Anti-Smurf & Overlay Lobby
-* **Alerte Smurfs multi-niveaux** : Notre algorithme analyse le profil des joueurs en temps réel et s'adapte selon leur rang :
-  - **Champion et +** : moins de **250 victoires** OU TRN Score **< 150 000**.
-  - **Diamant & Platine** : moins de **120 victoires** OU TRN Score **< 80 000**.
-  L'application affiche alors un symbole d'avertissement **`⚠️ Smurf?`** à côté du pseudo si les critères de suspicion sont validés.
-* **Overlay Joueurs (Touche F7)** : Un overlay flottant en verre dépoli liste tous les joueurs actuellement présents dans votre match, séparés par équipe.
-* **Lien de Profil Rapide** : Cliquez sur le nom d'un joueur dans la liste pour ouvrir instantanément sa fiche de statistiques complète sur `tracker.network` dans votre navigateur par défaut.
-
-### 🖥️ 3. Overlays Flottants de Bureau & Personnalisables
-* **Thèmes Multiples** : Choisissez votre style visuel en double-cliquant sur l'overlay :
-  - **Scoreboard** : Design bi-ton Bleu vs Orange typé Rocket League avec barre centrale.
-  - **Glassmorphism** : Verre dépoli moderne avec reflets 3D et barre de winrate dynamique.
-  - **HUD** : Style tactique militaire (effet CRT avec lignes de balayage CRT vertes).
-  - **Vivid** : Blocs de couleurs modernes et ultra-saturés.
-  - **Compact** : Une ligne défilante sobre et fluide.
-  - **Harmony** : Carte claire avec rang, MMR, victoires, défaites et win rate.
-  - **Focus** : Bandeau sombre compact pour un coin de l'écran.
-  - **Orbit** : Cadran circulaire avec anneau de win rate.
-* **Overlay Manette** : Affichez les pressions de touches de votre manette en temps réel (Xbox / PlayStation) avec styles transparent ou avec fond. Parfait pour les streams ou l'entraînement.
-* **Overlay Vitesse Balle** : Affiche en temps réel la vitesse exacte de la balle en km/h à l'écran lors de vos entraînements ou matchs.
-* **Sauvegarde de Position** : Tous les overlays se souviennent précisément de leur position sur l'écran au redémarrage de l'application !
-
-### 🔊 4. Soundpad Événementiel & Mode Streamer
-L'application analyse le trafic de données du jeu pour déclencher des sons personnalisés (au format `.wav`/`.mp3`) lors des temps forts du match :
-- Buts marqués par vous / Buts encaissés
-- Arrêts simples / Arrêts épiques
-- Démolitions subies / Démolitions infligées
-- Tirs sur la barre transversale (*Crossbar*)
-- **Mode Streamer intelligent** : Baisse ou coupe automatiquement les sons système ou musicaux pour éviter les droits d'auteur sur vos streams en cas de but.
-
-### ⚡ 5. Automatisations & Macros
-* **Auto-GG** : Tape instantanément et valide votre message personnalisé (ex: `gg`) à la fin exacte de la partie.
-* **Auto-Queue** : Relance automatiquement une recherche de partie pour minimiser le temps d'attente.
-* **Auto-Skip Replays** : Presse automatiquement la touche pour passer les ralentis de buts dès qu'ils commencent.
-* **Auto-Freeplay** : Vous envoie automatiquement en entraînement libre à la fin d'un match.
-
-### 🌐 6. Serveur API local HTTP & SSE (Web Source)
-BakkyTrack intègre un micro-serveur HTTP sur le port **8000** qui tourne en arrière-plan :
-- **Flux SSE (`/events`)** : Envoie des mises à jour de stats en temps réel (Server-Sent Events) pour alimenter des pages web tierces ou des sources de navigateur OBS.
-- **REST API (`/stats`)** : Renvoie un payload JSON complet de vos données de session.
-
-### 💾 7. Historique Local SQLite
-* Enregistre chaque match dans une base de données locale sécurisée (`SQLite`) pour conserver un suivi fiable de toutes vos sessions de jeu.
-* Les cinq derniers matchs apparaissent dans **Statistiques → Matchs récents** avec le score et la variation de MMR. Le bouton **Exporter CSV** sauvegarde tout l'historique, lisible dans Excel ou LibreOffice.
+The title-bar language menu lets you switch immediately between English, German, French, and the system default. New installations follow the system language when supported and fall back to English otherwise.
 
 ---
 
-## 🚀 Installation & Démarrage
+## ✨ Major Features
 
-### 1. Prérequis
-Vous devez disposer de **Python 3.11+** et installer les dépendances nécessaires dans votre terminal :
+### Detecting developer accounts in a match
+
+Under **Settings → Developer Detection**, add one verified developer account ID per line, for example `Epic|id|0 ; name`.
+In the player overlay (**F7**), right-click a player to copy their `PrimaryId`. Verify the account's identity before adding it. A username alone is insufficient. When a registered account joins your match, BakkyTrack displays `KNOWN DEV` next to their name and plays an alert once. You can customize the sound under **Settings → Sounds**. If you select no file, BakkyTrack uses the Windows alert sound.
+
+The local StatsAPI provides neither the “Developer” title nor the accounts' global presence. “Online status unknown” means the account is absent from your current match. It could still be online.
+
+### 🎮 1. In-Game Scoreboard Overlay (TAB Key)
+* **Live MMR** — Displays each player's current MMR directly next to their name on the game's native scoreboard when you hold down `TAB`.
+* **Peak Tracking** — Also displays each player's highest MMR, such as `Peak [1520]`, so you can quickly assess your opponents' actual level.
+* **Smart, Dynamic Positioning** — Text position automatically adapts to your screen resolution (1080p, 1440p, 4K, 21:9) and lines up precisely with the blue and orange rows in the Rocket League interface.
+* **Rank and Playlist Icons** — Displays attractive rank and playlist badges so you can identify each player's status at a glance.
+
+### 🕵️ 2. Anti-Smurf Detection & Lobby Overlay
+* **Multi-tier smurf alerts** — Our algorithm analyzes player profiles in real time and adapts to their rank:
+  - **Champion and above** — Fewer than **250 wins** OR TRN Score **< 150,000**.
+  - **Diamond and Platinum** — Fewer than **120 wins** OR TRN Score **< 80,000**.
+  When these criteria indicate a possible smurf, the app displays a **`⚠️ Smurf?`** warning next to the player's name.
+* **Player Overlay (F7 Key)** — A floating frosted-glass overlay lists everyone currently in your match, grouped by team.
+* **Quick Profile Link** — Click a player's name to open their full stats profile on `tracker.network` in your default browser.
+
+### 🖥️ 3. Customizable Floating Desktop Overlays
+* **Multiple Themes** — Double-click the overlay to choose a visual style:
+  - **Scoreboard** — A two-tone blue-versus-orange Rocket League design with a center bar.
+  - **Glassmorphism** — Modern frosted glass with 3D reflections and a dynamic win rate bar.
+  - **HUD** — Military tactical style with green CRT scanlines.
+  - **Vivid** — Modern, highly saturated color blocks.
+  - **Compact** — A clean, smoothly scrolling line.
+  - **Harmony** — A light card with rank, MMR, wins, losses, and win rate.
+  - **Focus** — A compact dark strip for a corner of your screen.
+  - **Orbit** — A circular dial with a win rate ring.
+* **Controller Overlay** — Shows your Xbox or PlayStation controller inputs in real time with a transparent or solid background. Ideal for streaming or training.
+* **Ball Speed Overlay** — Displays the ball's exact speed in km/h in real time during training or matches.
+* **Position Saving** — All overlays remember their exact on-screen positions when the application restarts!
+
+### 🔊 4. Event Soundpad & Streamer Mode
+The application analyzes game data traffic to trigger custom sounds (in `.wav` or `.mp3` format) at match highlights:
+- Goals you score / goals you concede
+- Saves / epic saves
+- Demolitions received / demolitions dealt
+- Shots off the crossbar (*Crossbar*)
+- **Smart Streamer Mode** — Automatically lowers or mutes system or music audio when a goal is scored to help avoid copyright issues on your streams.
+
+### ⚡ 5. Automation & Macros
+* **Auto-GG** — Instantly types and sends your custom message, such as `gg`, the moment the match ends.
+* **Auto-Queue** — Automatically starts another match search to keep waiting time to a minimum.
+* **Auto-Skip Replays** — Automatically presses the key to skip goal replays as soon as they start.
+* **Auto-Freeplay** — Automatically sends you into Free Play at the end of a match.
+
+### 🌐 6. Local HTTP & SSE API Server (Web Source)
+BakkyTrack includes a small HTTP server on port **8000** that runs in the background:
+- **SSE Stream (`/events`)** — Sends live statistics updates (Server-Sent Events) to third-party web pages or OBS browser sources.
+- **REST API (`/stats`)** — Returns a complete JSON payload of your session data.
+
+### 💾 7. Local SQLite History
+* Records each match in a secure local `SQLite` database to keep a reliable record of all your gaming sessions.
+* The five most recent matches appear under **Statistics → Recent Matches** with the score and MMR change. **Export CSV** saves the entire history in a format Excel or LibreOffice can read.
+
+---
+
+## 🚀 Installation & Startup
+
+### 1. Prerequisites
+You need **Python 3.11+**. Install the required dependencies in your terminal:
 ```bash
 pip install PyQt6 pygame pyautogui requests obsws-python pyyaml
 ```
 
-### 2. Lancement
+### 2. Startup
 ```bash
 python main.py
 ```
 
 ---
 
-## ⚙️ Configuration Rapide
+## ⚙️ Quick Configuration
 
-1. **Pseudo** : Dans l'onglet `Options`, renseignez votre plateforme (Epic, Steam...) et votre pseudo exact.
-2. **Lancer le jeu** : Démarrez Rocket League. BakkyTrack détectera automatiquement le jeu et commencera le suivi.
-3. **Webhook Discord** : Dans l'onglet `Options`, cochez "Envoyer le résultat sur Discord" et collez votre lien de Webhook Discord pour recevoir des récapitulatifs automatiques de vos matchs.
-4. **Changement de Scène OBS** : Configurez votre OBS WebSocket (Host, Port, Mot de passe) pour que le logiciel change de scène entre vos phases en jeu (`In-Game`) et dans le lobby (`Lobby`).
+1. **Username** — Under `Options`, enter your platform (Epic, Steam, etc.) and exact username.
+2. **Start the game** — Launch Rocket League. BakkyTrack detects the game automatically and starts tracking.
+3. **Discord Webhook** — Under `Options`, check “Send match results to Discord” and paste your Discord webhook link to receive automatic match summaries.
+4. **OBS Scene Switching** — Configure OBS WebSocket (host, port, and password) to switch scenes between in-game (`In-Game`) and lobby (`Lobby`) phases.
+
+## Translation note
+
+The English translation was created with the assistance of ChatGPT based on the original French content. The German translation is an AI-assisted draft derived from the English version and is pending human review. Both translations may contain inaccuracies or unintended differences in meaning. Corrections from native speakers are welcome.

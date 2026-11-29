@@ -1,4 +1,5 @@
 """services/match.py — MatchService : StatsAPI TCP, parsing events, session W/L."""
+from i18n import message, tr
 import time, socket, json, threading, re
 from signals import AppSignals
 from services.match_result import MatchResultTracker, team_number
@@ -9,20 +10,20 @@ _B_CLOSE     = ord('}')
 _B_QUOTE     = ord('"')
 _B_BACKSLASH = ord('\\')
 
-# Nom de l'événement lu directement dans les octets bruts, avant tout json.loads.
+# Name of the event read directly in the rough bytes, above all json.loads.
 _EVENT_RE = re.compile(rb'"Event"\s*:\s*"([^"]{1,40})"')
 
-# Seuls ces événements ont un effet dans _process_event. La StatsAPI en émet
-# beaucoup d'autres (touches de balle, horloge, replays…) : à chaque touche en
-# dribble ou en aérien, ils arrivent en rafale. Les décoder puis les afficher
-# coûtait ~0.4 ms de thread GUI chacun, pour finir ignorés.
+# Only these events have an effect in _process_event. The StatsAPI
+# emits many more (ball touches, clock, replays...) : with each
+# dribble or aerial key, they arrive in a gust. Decoding and
+# displaying them cost ~0.4 ms of thread GUI each, to end up ignored.
 _HANDLED_EVENTS = frozenset((
     b"UpdateState", b"MatchCreated", b"MatchInitialized",
     b"RoundStarted", b"CountdownBegin", b"StatfeedEvent",
     b"CrossbarHit", b"MatchEnded", b"MatchDestroyed", b"ReplayCreated",
 ))
 
-# Journalisés au plus une fois par seconde : émis en continu pendant le jeu.
+# Journaled at most once per second: continuously issued during the game.
 _THROTTLED_LOG_EVENTS = frozenset((b"UpdateState", b"StatfeedEvent"))
 
 
@@ -52,11 +53,14 @@ class MatchService:
         self._match_started       = False
         self._had_opponent        = False
         self._last_update_log_t   = 0.0
-        self._ignored_events      = 0     # événements filtrés depuis le dernier log
-        self._last_ball_speed_t   = 0.0   # throttle émission signal ball_speed (~15Hz)
+        self._ignored_events      = 0     # filtered events from last log
+        self._last_ball_speed_t   = 0.0   # throttle signal emission ball_speed (~15Hz)
         self._BALL_SPEED_INTERVAL = 0.065 # 65ms ≈ 15Hz (identique au throttle de l'overlay)
         self._running  = True
         self._tcp_sock = None
+
+    def _emit_status(self, state, text):
+        self.signals.status_changed.emit(state, text)
 
     def add(self, t, auto=False):
         if t == "win": self.wins += 1
@@ -107,14 +111,14 @@ class MatchService:
         self.stop()
         if port is not None:
             self.config["statsapi_port"] = port
-        # Utiliser QTimer au lieu de time.sleep pour ne pas bloquer le GUI
+        # Use QTimer instead of time.sleep to avoid blocking GUI
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(250, self.start)
 
     def _loop(self):
         while self._running:
             port = self.config["statsapi_port"]
-            self.signals.status_changed.emit("", f"Connexion StatsAPI port {port}…")
+            self._emit_status("", message("Connecting to StatsAPI on port {port}…", port=port))
             sock = None
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -122,7 +126,7 @@ class MatchService:
                 sock.connect(("127.0.0.1", port))
                 sock.settimeout(None)
                 self._tcp_sock = sock
-                self.signals.status_changed.emit("connected", f"StatsAPI connecté · port {port}")
+                self._emit_status("connected", message("StatsAPI connected · port {port}", port=port))
                 buf = b""
                 while self._running:
                     try:    chunk = sock.recv(4096)
@@ -146,9 +150,9 @@ class MatchService:
                         if end == 0 and depth != 0: break
                         msg = buf[:end + 1]; buf = buf[end + 1:]
 
-                        # Filtrage AVANT json.loads et avant le log : un événement
-                        # non géré ne doit rien coûter au thread GUI. Si le nom
-                        # est illisible, on laisse passer (on ne perd rien).
+                        # Filtering BEFORE json.loads and before log: An unmanaged
+                        # event should not cost the GUI thread. If the name is
+                        # unreadable, you let it pass (you don't lose anything).
                         _m = _EVENT_RE.search(msg, 0, 200)
                         _ev = _m.group(1) if _m else None
                         if _ev is not None and _ev not in _HANDLED_EVENTS:
@@ -158,13 +162,13 @@ class MatchService:
                         try:
                             _now = time.monotonic()
                             if _ev in _THROTTLED_LOG_EVENTS:
-                                # Un seul log/s, et on signale ce qui a été filtré
-                                # entre-temps pour que le journal reste honnête.
+                                # One log/s, and we report what has been filtered
+                                # in the meantime to keep the journal honest.
                                 if (_now - self._last_update_log_t) >= 1.0:
                                     self._last_update_log_t = _now
                                     _extra = ""
                                     if self._ignored_events:
-                                        _extra = f"  (+{self._ignored_events} év. ignorés)"
+                                        _extra = "  (+" + tr("%n ignored event(s)", n=self._ignored_events) + ")"
                                         self._ignored_events = 0
                                     self.signals.log_event.emit(msg[:80].decode(errors="replace") + _extra)
                             else:
@@ -174,30 +178,30 @@ class MatchService:
                         try:
                             self._process_event(json.loads(msg))
                         except Exception as e:
-                            try: self.signals.log_event.emit(f"ERR parse: {e}")
+                            try: self.signals.log_event.emit(tr('StatsAPI parse error: {error}', error=e))
                             except RuntimeError: return
             except ConnectionRefusedError:
                 if not self._running: return
-                try: self.signals.status_changed.emit("error", "Connexion refusée — lance Rocket League")
+                try: self._emit_status("error", message("Connection refused. Launch Rocket League."))
                 except RuntimeError: return
             except socket.timeout:
                 if not self._running: return
-                try: self.signals.status_changed.emit("error", "Timeout — relance Rocket League")
+                try: self._emit_status("error", message("Connection timed out. Restart Rocket League."))
                 except RuntimeError: return
             except Exception as e:
                 if not self._running: return
-                try: self.signals.status_changed.emit("error", f"Erreur: {str(e)[:50]}")
+                try: self._emit_status("error", message("Error: {error}", error=str(e)[:50]))
                 except RuntimeError: return
             finally:
                 if sock:
                     try: sock.close()
                     except: pass
                 self._tcp_sock = None; self.my_team = None
-                try: self.signals.status_changed.emit("error", "Déconnecté")
+                try: self._emit_status("error", message("Disconnected"))
                 except RuntimeError: pass
             if self._running:
                 time.sleep(3)
-                try: self.signals.log_event.emit("Reconnexion StatsAPI…")
+                try: self.signals.log_event.emit(tr("Reconnecting to StatsAPI…"))
                 except RuntimeError: return
 
     def _process_event(self, outer: dict):
@@ -217,8 +221,8 @@ class MatchService:
             if not isinstance(game, dict) or not isinstance(players, list):
                 return
             players = [p for p in players if isinstance(p, dict)]
-            # Si MatchCreated a été manqué lors d'une reconnexion, ne pas
-            # réutiliser l'équipe et le score du match précédent.
+            # If MatchCreated was missed during a reconnection,
+            # do not reuse the team and the previous match score.
             guid = inner.get("MatchGuid", "")
             if guid and guid != self._result_tracker.active_guid:
                 self.my_team = None
@@ -232,15 +236,15 @@ class MatchService:
             self.current_game_state = game
             self.current_players = players
             _ball_speed_kmh = game.get("Ball", {}).get("Speed", 0.0)
-            # Throttle : émettre au max 15Hz (évite de saturer la queue Qt cross-thread à 60Hz)
+            # Throttle: emit at max 15Hz (do not saturate the Qt cross-thread tail at 60Hz)
             _now_bs = time.monotonic()
             if _now_bs - self._last_ball_speed_t >= self._BALL_SPEED_INTERVAL:
                 self._last_ball_speed_t = _now_bs
                 self.signals.ball_speed_updated.emit(round(_ball_speed_kmh, 3))
-            # frozenset et non tuple : l'ordre du tableau Players fourni par la
-            # StatsAPI change en cours de partie (réordonnancement du scoreboard).
-            # Avec un tuple, players_updated était ré-émis en boucle et relançait
-            # tout le pipeline de fetch MMR des joueurs.
+            # frozenset and not tuple : the order of the table Players provided by the
+            # StatsAPI changes during the game (reordering the scoreboard).
+            # With a tuple, players_updated was re-ejected in a loop
+            # and pulled all the players' MMR fetch pipeline.
             new_names = frozenset((p.get("Name"), p.get("TeamNum")) for p in players)
             if new_names != self._current_player_names:
                 self._current_player_names = new_names
@@ -292,8 +296,8 @@ class MatchService:
             self._observe_result(event, inner)
 
         elif event in ("RoundStarted", "CountdownBegin"):
-            # Le countdown existe aussi avant un match annulé. Seul le
-            # passage en jeu actif est une preuve de démarrage.
+            # The countdown also exists before a cancelled
+            # match. Only active play is proof of start.
             if event == "RoundStarted":
                 self._match_started = True
             self._observe_result(event, inner)
@@ -323,10 +327,9 @@ class MatchService:
         elif event == "MatchEnded":
             if not self._observe_result(event, inner):
                 self.signals.log_event.emit(
-                    "MatchEnded sans nouveau résultat — déjà enregistré,"
-                    " match non démarré ou identité/gagnant inconnus")
-            # Un événement tardif d'un ancien GUID ne vide pas la nouvelle
-            # partie. Son rapport utilise le contexte retenu par le tracker.
+                    tr('Match ended without a new result. It was already recorded, had not started, or had an unknown player or winner.'))
+            # A late event of an old GUID does not empty the new part.
+            # Its report uses the context chosen by the tracker.
             if inner.get("MatchGuid") == self._result_tracker.active_guid:
                 self.my_team = None
                 self._match_started = False
@@ -339,8 +342,7 @@ class MatchService:
                 return
             if not self._match_result_saved and self._match_started:
                 self.signals.log_event.emit(
-                    "Départ sans résultat — match non démarré, égalité"
-                    " ou gagnant non identifiable")
+                    tr('Left without a result. The match had not started, was tied, or had no known winner.'))
             self.my_team              = None
             self._last_known_my_team  = None
             self._prev_tgt_stats      = {}
@@ -414,8 +416,11 @@ class MatchService:
         if report["match_guid"] == self._result_tracker.active_guid:
             self._match_result_saved = True
         score = f"{report['my_score']}-{report['opp_score']}"
+        source = report["result_source"]
+        if source == "score au départ":
+            source = "score at departure"
         self.signals.log_event.emit(
-            f"{report['result_source']} → {report['result'].upper()} ({score})")
+            f"{source} → {report['result'].upper()} ({score})")
         if hasattr(self.signals, "match_completed"):
             self.signals.match_completed.emit(report)
         else:

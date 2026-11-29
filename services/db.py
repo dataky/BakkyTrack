@@ -5,7 +5,7 @@ import threading
 from config import BASE_DIR
 
 class DatabaseService:
-    """Service SQLite avec connexion persistante (check_same_thread=False + lock)."""
+    """SQLite service with persistent connection (check_same_thread=False + lock)."""
 
     def __init__(self, db_path=None):
         db_dir = os.path.join(os.environ.get('LOCALAPPDATA', BASE_DIR), "BakkyTrack")
@@ -54,7 +54,7 @@ class DatabaseService:
             self._conn.commit()
 
     def add_match_report(self, report):
-        """Sauve résultat et rencontres ensemble, sans dépendre du réseau MMR."""
+        """Saves results and encounters together, without depending on the MMR network."""
         names = []
         with self._lock, self._conn:
             cursor = self._conn.execute('''
@@ -85,7 +85,7 @@ class DatabaseService:
             ''', (mmr_end, mmr_change, report_id))
 
     def get_cached_encounter_record(self, player_name):
-        """Lecture mémoire seule, utilisable depuis un paint/rebuild Qt."""
+        """Play memory alone, usable from a Qt paint/rebuild."""
         with self._encounter_cache_lock:
             return dict(self._encounter_cache.get(player_name, {}))
 
@@ -118,7 +118,7 @@ class DatabaseService:
             self._conn.commit()
 
     def get_history(self, limit=50):
-        """Matchs récents, ou historique complet si limit vaut None."""
+        """Recent matches, or complete history if limit is None."""
         query = '''
                 SELECT timestamp, playlist, result, my_score, opp_score, mmr_start, mmr_end, mmr_change
                 FROM match_history
@@ -148,7 +148,7 @@ class DatabaseService:
                     VALUES (?, ?, ?, ?, ?)
                 ''', (time.time(), player_name, platform, match_result, team))
                 self._conn.commit()
-            self.invalidate_encounter_cache(player_name)  # évite les données obsolètes en cache
+            self.invalidate_encounter_cache(player_name)  # avoids obsolete cached data
         except Exception as e:
             print(f"[DB] Error recording encounter: {e}")
 
@@ -183,7 +183,7 @@ class DatabaseService:
         return stats
 
     def close(self):
-        """Libère la base et son journal WAL à la fermeture de l'application."""
+        """Release the base and its WAL journal when the app closes."""
         with self._lock:
             if self._conn is not None:
                 self._conn.close()

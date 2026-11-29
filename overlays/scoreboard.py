@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -70,7 +71,7 @@ class _ScoreboardCard(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # ── Barre top : Wins vs Losses ──────────────────────────────────────
+        # ── Top bar: wins versus losses ──────────────────────────────────────
         top = QWidget()
         top.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         top.setFixedHeight(32)
@@ -82,7 +83,7 @@ class _ScoreboardCard(QWidget):
         blue_w = QWidget()
         blue_w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         bl = QHBoxLayout(blue_w); bl.setContentsMargins(14, 4, 8, 4)
-        lbl_b = QLabel("WIN")
+        lbl_b = bind_text(QLabel(), message('WIN'))
         lbl_b.setStyleSheet(
             "color:#3AE08A;font-size:8px;font-weight:700;letter-spacing:2px;background:transparent;")
         val_b = QLabel("0")
@@ -103,7 +104,7 @@ class _ScoreboardCard(QWidget):
         val_o = QLabel("0")
         val_o.setStyleSheet(
             "color:#ff3d57;font-size:16px;font-weight:900;background:transparent;")
-        lbl_o = QLabel("LOSS")
+        lbl_o = bind_text(QLabel(), message('LOSS'))
         lbl_o.setStyleSheet(
             "color:#ff3d57;font-size:8px;font-weight:700;letter-spacing:2px;background:transparent;")
         ol.addWidget(val_o); ol.addStretch(); ol.addWidget(lbl_o)
@@ -119,7 +120,7 @@ class _ScoreboardCard(QWidget):
         sep.setStyleSheet("background:rgba(255,255,255,0.08);border:none;")
         root.addWidget(sep)
 
-        # Bas : MMR (avec rang inline), DELTA, STREAK
+        # Low: MMR (with inline row), DELTA, STREAK
         bot = QWidget()
         bot.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         bot_lay = QHBoxLayout(bot); bot_lay.setContentsMargins(14, 4, 14, 4)
@@ -130,7 +131,7 @@ class _ScoreboardCard(QWidget):
             w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
 
-            # Conteneur valeur avec icône rang optionnel
+            # Value container with optional rank icon
             val_cont = QWidget()
             val_cont.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             val_cont.setStyleSheet("background:transparent;")
@@ -151,7 +152,7 @@ class _ScoreboardCard(QWidget):
                 f"color:{color};font-size:15px;font-weight:800;background:transparent;")
             val_h.addWidget(val_w)
 
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(160,170,190,0.45);font-size:7px;letter-spacing:1.5px;"
@@ -167,9 +168,9 @@ class _ScoreboardCard(QWidget):
 
         bot_lay.addWidget(mini_block("mmr",   "MMR",    "#00cfff", with_rank=True))
         bot_lay.addWidget(vsep())
-        bot_lay.addWidget(mini_block("delta",  "DELTA",  "#aaaaaa"))
+        bot_lay.addWidget(mini_block("delta",  message('DELTA'),  "#aaaaaa"))
         bot_lay.addWidget(vsep())
-        bot_lay.addWidget(mini_block("stk",   "STREAK", "#00e676"))
+        bot_lay.addWidget(mini_block("stk",   message('STREAK'), "#00e676"))
         root.addWidget(bot)
 
     def paintEvent(self, event):
@@ -221,10 +222,10 @@ class _ScoreboardCard(QWidget):
         else:
             self._rank_icon.clear()
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         self._vals["mmr"].setText(
-            str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+            number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
 
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""

@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number, percent, refresh_on_language_change, tr
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -22,12 +23,12 @@ def _load_svg(name):
     except FileNotFoundError: return b""
 SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","neon","dark_minimal"]}
 
-# ── Rank icon — réutilise le helper de overlay_widgets si dispo ───────────────
+# ── Rank icon — reuses overlay_widgets helper if available ───────────────
 _RANK_FOLDER = os.path.join(BASE_DIR, "all rank")
 _rank_pixmap_cache: dict = {}
 
 def _get_rank_pixmap(tier_id: int, size: int = 24):
-    """Charge et met en cache l'icône de rang depuis le dossier 'all rank'."""
+    """Load and cache the row icon from the 'all rank' folder."""
     key = (tier_id, size)
     if key in _rank_pixmap_cache:
         return _rank_pixmap_cache[key]
@@ -45,7 +46,7 @@ def _get_rank_pixmap(tier_id: int, size: int = 24):
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -56,7 +57,7 @@ def hsep(parent=None):
     return s
 
 class _VividCard(QWidget):
-    """Overlay vivid gradient — 400×78, couleurs saturées, moderne, 4 colonnes."""
+    """Overlay vivid gradient — 400×78, saturated colors, modern, 4 columns."""
 
     def __init__(self):
         super().__init__()
@@ -71,15 +72,15 @@ class _VividCard(QWidget):
         root.setContentsMargins(0, 4, 0, 0)
         root.setSpacing(0)
 
-        # 4 blocs colorés côte à côte
+        # 4 colorful blocks side by side
         cols = QHBoxLayout(); cols.setSpacing(2); cols.setContentsMargins(2, 0, 2, 2)
 
         block_defs = [
             ("mmr",    "MMR",    "#0a1830", "#60d0ff"),
-            ("delta",  "DELTA",  "#0a1a10", "#60ffaa"),
-            ("wins",   "WINS",   "#101a0a", "#a0ff70"),
-            ("losses", "LOSSES", "#1a0a0a", "#ff7090"),
-            ("stk",    "STREAK", "#100a1a", "#c080ff"),
+            ("delta",  message('DELTA'),  "#0a1a10", "#60ffaa"),
+            ("wins",   message('WINS'),   "#101a0a", "#a0ff70"),
+            ("losses", message('LOSSES'), "#1a0a0a", "#ff7090"),
+            ("stk",    message('STREAK'), "#100a1a", "#c080ff"),
         ]
 
         for key, label, bg_col, val_col in block_defs:
@@ -89,7 +90,7 @@ class _VividCard(QWidget):
             v = QVBoxLayout(w); v.setContentsMargins(6, 5, 6, 5); v.setSpacing(1)
 
             if key == "mmr":
-                # ── Bloc MMR : [icône 34×34] + [valeur MMR] côte à côte ────
+                # ── MMR Block: [34×34 icon] + [MMR value] side by side ────
                 row = QHBoxLayout(); row.setSpacing(5); row.setContentsMargins(0, 0, 0, 0)
                 rank_icon = QLabel()
                 rank_icon.setFixedSize(34, 34)
@@ -103,7 +104,7 @@ class _VividCard(QWidget):
                     f"color:{val_col};font-size:17px;font-weight:900;background:transparent;")
                 row.addWidget(val_w)
                 v.addLayout(row)
-                lbl_w = QLabel(label)
+                lbl_w = bind_text(QLabel(), label)
                 lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 lbl_w.setStyleSheet(
                     f"color:{val_col}80;font-size:7px;letter-spacing:1.5px;"
@@ -114,7 +115,7 @@ class _VividCard(QWidget):
                 val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 val_w.setStyleSheet(
                     f"color:{val_col};font-size:17px;font-weight:900;background:transparent;")
-                lbl_w = QLabel(label)
+                lbl_w = bind_text(QLabel(), label)
                 lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 lbl_w.setStyleSheet(
                     f"color:{val_col}80;font-size:7px;letter-spacing:1.5px;"
@@ -126,14 +127,14 @@ class _VividCard(QWidget):
 
         root.addLayout(cols)
 
-        # Titre ultra-fin en haut
+        # Ultra-fine title at the top
         title_row = QHBoxLayout(); title_row.setContentsMargins(6, 0, 6, 2)
-        t = QLabel("BakkyTrack  ·  RANKED")
+        t = bind_text(QLabel(), message('BakkyTrack  ·  RANKED'))
         t.setStyleSheet(
             "color:rgba(255,255,255,0.18);font-size:6px;letter-spacing:2px;"
             "font-weight:600;background:transparent;")
         title_row.addWidget(t); title_row.addStretch()
-        wr_lbl = QLabel("WR: --%")
+        wr_lbl = bind_text(QLabel(), message('WR: --%'))
         wr_lbl.setStyleSheet(
             "color:rgba(255,255,255,0.18);font-size:6px;letter-spacing:1px;"
             "font-weight:600;background:transparent;")
@@ -146,7 +147,7 @@ class _VividCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         p.setPen(Qt.PenStyle.NoPen)
-        # Fond global très sombre
+        # Global background very dark
         p.setBrush(QBrush(QColor(6, 8, 14, 200)))
         p.drawRoundedRect(0, 0, w, h, 8, 8)
         p.end()
@@ -158,12 +159,12 @@ class _VividCard(QWidget):
         st     = d.get("streak_type", "")
         wins   = d.get("wins", 0)
         losses = d.get("losses", 0)
-        tier   = d.get("tier_id", 0)        # ← tier_id pour l'icône de rang
+        tier   = d.get("tier_id", 0)        # ← tier_id for the row icon
         total  = wins + losses
         wr = (wins / total * 100) if total > 0 else None
         self._winrate = (wins / total) if total > 0 else 0.5
 
-        # ── Icône de rang ──────────────────────────────────────────────────
+        # ── Icon of rank ──────────────────────────────────────────────────
         rank_icon_lbl = self._vals.get("rank_icon")
         if rank_icon_lbl is not None:
             pm = _get_rank_pixmap(tier, size=34)
@@ -175,7 +176,7 @@ class _VividCard(QWidget):
                 rank_icon_lbl.setVisible(False)
 
         # ── MMR ────────────────────────────────────────────────────────────
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
 
         # ── Delta ──────────────────────────────────────────────────────────
         if chg and mmr_mode != "mmr":
@@ -188,8 +189,8 @@ class _VividCard(QWidget):
             self._vals["delta"].setText("--" if mmr_mode != "mmr" else "")
 
         # ── Wins / Losses ──────────────────────────────────────────────────
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
 
         # ── Streak ────────────────────────────────────────────────────────
         if sv > 0:
@@ -205,7 +206,13 @@ class _VividCard(QWidget):
 
         # ── Win rate ──────────────────────────────────────────────────────
         if wr is not None:
-            self._vals["wr_lbl"].setText(f"WR: {wr:.0f}%")
+            label = self._vals["wr_lbl"]
+
+            def update_win_rate():
+                label.setText(tr("WR: {percent}", percent=percent(wr)))
+
+            refresh_on_language_change(label, "setText", update_win_rate)
+            update_win_rate()
 
 
 OVERLAY_NAME = 'vivid'

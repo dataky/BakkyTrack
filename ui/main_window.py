@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QSizeGrip
 )
 from PyQt6.QtGui import QPixmap, QIcon, QColor, QFont, QPainterPath, QRegion
+from i18n import LANGUAGES, LanguageManager, bind_text, browser_locale, message, tr
 
 from config import Config, BASE_DIR, OVERLAY_PORT, REFRESH_MS, DEFAULT_ICON_B64, PLAYLIST_NAMES, PLAYLIST_KEY_TO_ID, PLAYLIST_ID_TO_KEY, platform_from_id
 from style import APP_STYLE, C_BG, C_TEXT, C_MUTE
@@ -47,14 +48,17 @@ from gamepad_state import get_gamepad_state, shutdown as shutdown_gamepad
 class MainApp(QMainWindow):
     CORNER_RADIUS = 16
 
-    def __init__(self):
+    def __init__(self, config=None, language=None):
         super().__init__()
+        self.config = config if config is not None else Config()
+        self.language = language if language is not None else LanguageManager(
+            QApplication.instance(), self.config.get("ui_language"))
+        self._browser_locale = browser_locale(self.language)
         self.setWindowTitle("BakkyTrack")
-        # La barre latérale occupe SIDEBAR_WIDTH : la fenêtre n'est plus figée
-        # en largeur, mais garde de quoi afficher le contenu à côté.
+        # The sidebar occupies SIDEBAR_WIDTH: the window is no longer frozen
+        # in width, but keeps enough to display the contents next door.
         self.setMinimumSize(SIDEBAR_WIDTH + 650, 700)
         self.resize(SIDEBAR_WIDTH + 840, 820)
-        self.config  = Config()
         self.signals = AppSignals()
         self.match   = MatchService(self.config, self.signals)
         self.mmr     = MMRService(self.config, self.signals)
@@ -63,9 +67,9 @@ class MainApp(QMainWindow):
         self.obs     = OBSWebSocketService(self.config, self.signals)
         self.webhook = DiscordWebhookService(self.config, self.signals)
         self.updater = UpdaterService(self.config, self.signals)
-        # Thread pool centralisé pour toutes les tâches réseau/IO
+        # Shared thread pool for network and other I/O tasks.
         self._thread_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="bakkytrack")
-        # Un seul worker conserve l'ordre résultat -> enrichissement MMR -> fermeture.
+        # Only one worker keeps the result order -> enrichment MMR -> closure.
         self._history_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bakkytrack-history")
         self._pending_match_reports = []
         self._running = True
@@ -106,7 +110,7 @@ class MainApp(QMainWindow):
         self.overlay_auto_tab  = OverlayAutoTab(self)
         self.settings_tab = SettingsTab(self)
 
-        # Chaque onglet dans un QScrollArea pour permettre le scroll
+        # Each tab in a QScrollArea to allow scroll
         stats_scroll = QScrollArea()
         stats_scroll.setWidget(self.stats_tab)
         stats_scroll.setWidgetResizable(True)
@@ -128,7 +132,7 @@ class MainApp(QMainWindow):
         settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         settings_scroll.setStyleSheet("background:transparent;border:none;")
         
-        # ── Coquille : barre latérale + bandeau + pile de pages ──────────
+        # ── Shell : side bar + banner + stack of pages ──────────
         self.tutorial_tab = TutorialTab(self)
         tutorial_scroll = QScrollArea()
         tutorial_scroll.setWidget(self.tutorial_tab)
@@ -142,11 +146,11 @@ class MainApp(QMainWindow):
         for w in (stats_scroll, overlay_scroll, settings_scroll, tutorial_scroll):
             self._pages.addWidget(w)
 
-        self._page_titles = ["Statistiques", "Overlay & Automatisation",
-                             "Paramètres", "Tutoriel"]
+        self._page_titles = [message("Statistics"), message("Overlays & Automation"),
+                             message("Settings"), message("Guide")]
         self.sidebar = Sidebar(
-            [("◫", "Tableau de bord"), ("◉", "Overlay & Auto"),
-             ("⚙", "Paramètres"), ("?", "Guide")],
+            [("◫", message("Dashboard")), ("◉", message("Overlays & Auto")),
+             ("⚙", message("Settings")), ("?", message("Guide"))],
             version=__version__)
         self.topbar = TopBar()
 
@@ -169,22 +173,23 @@ class MainApp(QMainWindow):
         self.sidebar.navigated.connect(self._go_to_page)
         self._go_to_page(0)
 
-        # Le bandeau reflète les mêmes signaux que la carte de connexion de
-        # l'onglet Stats, mais reste visible sur toutes les pages.
+        # The banner reflects the same signals as the Stats
+        # tab login card, but remains visible on all pages.
         self.signals.status_changed.connect(self.topbar.set_status)
         self.signals.player_detected.connect(
             lambda name, _=None: self.topbar.set_player(name))
 
         self._bg_widget.add_widget(shell)
 
-        # ── Fenêtre sans cadre + barre de titre maison ───────────────────
+        # ── Window without frame + home title bar ───────────────────
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.titlebar = TitleBar(
             self, app_name="BakkyTrack", version=__version__,
             handle=self.config.get("titlebar_handle", "@Dataky_"),
             theme=self.config.get("ui_theme", "dark"),
-            lang=self.config.get("ui_language", "fr"))
+            lang=self.language.preference, effective_language=self.language.language,
+            using_fallback=self.language.using_fallback)
         self.titlebar.theme_toggled.connect(self._on_theme_toggled)
         self.titlebar.language_changed.connect(self._on_language_changed)
         self.titlebar.settings_clicked.connect(lambda: self._go_to_page(2))
@@ -201,7 +206,7 @@ class MainApp(QMainWindow):
         rl.addWidget(self.titlebar)
         rl.addWidget(self._bg_widget, 1)
 
-        # Poignée de redimensionnement : une fenêtre sans cadre perd les bords
+        # Resize handle: window without frame loses edges
         grip_row = QHBoxLayout()
         grip_row.setContentsMargins(0, 0, 2, 2)
         grip_row.addStretch()
@@ -212,7 +217,7 @@ class MainApp(QMainWindow):
         self.setCentralWidget(root_w)
         self._update_corner_mask()
 
-        # La molette ne doit plus modifier les curseurs/listes survolés
+        # The wheel shall no longer change the curseurs/listes overflews
         self._wheel_guard = WheelGuard(self)
         QApplication.instance().installEventFilter(self._wheel_guard)
         self.signals.player_detected.connect(
@@ -225,16 +230,16 @@ class MainApp(QMainWindow):
         self.signals.players_updated.connect(self._on_developer_players)
         self.signals.trigger_sound.connect(self._trigger_sound)
         self.signals.press_key_sig.connect(self._handle_press_key)
-        # Les boucles de raccourcis tournent hors du thread Qt. Un signal
-        # remet l'affichage des fenêtres sur le thread de l'interface.
+        # Shortcut loops spin out of the Qt thread. A signal returns
+        # the display of the windows to the thread of the interface.
         self.signals.toggle_players_overlay.connect(self._toggle_players_overlay)
         self.signals.overlay_hold_changed.connect(self._on_overlay_hold_changed)
         self.signals.api_restart_required.connect(self._schedule_rl_restart_notice)
         self.signals.game_phase_changed.connect(self._on_game_phase_changed)
         self.signals.mmr_updated.connect(self._refresh_own_ingame_cache)
         self.signals.mmr_updated.connect(self._on_mmr_updated)
-        # En .exe il n'y a pas de console : sans ce relais, le fichier de log ne
-        # contient que les print() (config) et aucun événement applicatif.
+        # In .exe there is no console: without this relay, the log file
+        # contains only print() (config) and no application event.
         self.signals.log_event.connect(self._log_event_to_file)
         
         self.signals.update_available.connect(self._on_update_available)
@@ -254,12 +259,12 @@ class MainApp(QMainWindow):
         self._start_http_server()
         self.match.start()
         
-        # Lancement de la vérification des mises à jour
+        # Initiation of the audit of updates
         self.updater.check_for_updates()
         
         self._start_hotkey_listener()
         self.fetch_mmr_async(force=True)
-        # Restaurer le mode streamer depuis la config sauvegardée (NE PAS forcer à False)
+        # Restore streamer mode from the saved config (DO NOT force False)
         streamer_state = self.config.get("streamer_mode", False)
         if streamer_state:
             self._apply_streamer_mode(True)
@@ -269,14 +274,14 @@ class MainApp(QMainWindow):
 
         self._check_and_configure_rl_api()
 
-        # Flags overlays : appliqués au démarrage si un réglage n'est pas
-        # à sa valeur par défaut (mode capture OBS activé et/ou pin désactivé)
+        # Flags overlays: applied when starting if setting is not at its
+        # default value ( capture mode OBS enabled et/ou pin disabled)
         if (self.config.get("obs_capture_mode", False)
                 or not self.config.get("overlay_always_on_top", True)):
             self._reapply_overlay_flags()
 
     def _update_corner_mask(self):
-        """Clippe aussi les enfants aux coins, y compris la barre latérale."""
+        """Clip also the children to the corners, including the side bar."""
         expanded = self.isMaximized() or self.isFullScreen()
         radius = 0 if expanded else self.CORNER_RADIUS
         if hasattr(self, "_main_surface") and self._surface_radius != radius:
@@ -356,13 +361,13 @@ class MainApp(QMainWindow):
             rep["encounters"].append((name, platform_from_id(pid), role))
         self._pending_match_reports.append(rep)
         self._history_pool.submit(self._save_match_report, rep)
-        # N'attend pas le MMR pour sauver le résultat; seuls les vrais fetchs
-        # du compte enrichissent ensuite cette ligne.
+        # Don't wait for the MMR to save the result; only the real
+        # fetches of the account will then enrich this line.
         QTimer.singleShot(1000, lambda: self.fetch_mmr_async(force=True) if self._running else None)
         QTimer.singleShot(15000, lambda: self._expire_match_report(rep))
         active_guid = getattr(getattr(self.match, "_result_tracker", None), "active_guid", "")
         if auto and active_guid and rep.get("match_guid") and rep["match_guid"] != active_guid:
-            # Un résultat ancien peut arriver après l'entrée dans un autre match.
+            # An old result can happen after entering another game.
             return
         # We schedule Auto-GG first, then ensure other automation macros run after it's done to prevent keyboard clashes!
         if self.config.get("auto_gg"):
@@ -418,40 +423,40 @@ class MainApp(QMainWindow):
         return targets
 
     def _reapply_overlay_flags(self):
-        """Réapplique les flags fenêtre des overlays selon la config
-        (mode capture OBS + épinglage premier plan)."""
+        """Reapply overlay window flags according to config
+        (OBS capture mode + foreground pinning)."""
         obs_mode = self.config.get("obs_capture_mode", False)
         on_top   = self.config.get("overlay_always_on_top", True)
         for w, title in self._overlay_flag_targets():
             try:
                 apply_obs_capture_flags(w, title, obs_mode, on_top=on_top)
             except Exception as e:
-                self.signals.log_event.emit(f"[Overlay] Erreur flags: {e}")
+                self.signals.log_event.emit(tr('[Overlay] Could not update window flags: {error}', error=e))
 
     def apply_obs_capture_mode(self, enabled: bool):
-        """Active/désactive le mode capture OBS sur tous les overlays.
+        """Enable or disable OBS capture mode for all overlays.
 
-        En mode OBS, les fenêtres d'overlay perdent le flag Qt.Tool et
-        reçoivent un titre : elles apparaissent alors dans la liste
-        « Capture de fenêtre » d'OBS.
+        In OBS mode, overlay windows lose the Qt.Tool flag
+        and receive a title: they then appear in the list
+        OBS "window capture".
         """
         self.config["obs_capture_mode"] = enabled
         self._reapply_overlay_flags()
         self.signals.log_event.emit(
-            "[OBS] Mode capture activé — overlays visibles dans « Capture de fenêtre »"
-            if enabled else "[OBS] Mode capture désactivé")
+            tr("[OBS] Capture mode enabled. Overlays appear in Window Capture.")
+            if enabled else tr("[OBS] Capture mode disabled."))
 
     def apply_overlay_pin(self, enabled: bool):
-        """Épingle (défaut) ou dé-épingle les overlays.
+        """Pin (default) or pin off the overlays.
 
-        Dé-épinglé : les overlays peuvent passer derrière les autres
-        fenêtres. Ré-épinglé : ils reviennent toujours au premier plan.
+        Unpinned: Overlays can pass behind other windows.
+        Re-pinned: they always return to the foreground.
         """
         self.config["overlay_always_on_top"] = enabled
         self._reapply_overlay_flags()
         self.signals.log_event.emit(
-            "[Overlay] Épinglage activé — overlays toujours au premier plan"
-            if enabled else "[Overlay] Épinglage désactivé — les overlays peuvent passer derrière")
+            tr("[Overlay] Overlays pinned above other windows.")
+            if enabled else tr("[Overlay] Overlays can appear behind other windows."))
 
     def fetch_mmr_async(self, force=False):
         self.mmr.fetch_async(
@@ -502,26 +507,26 @@ class MainApp(QMainWindow):
                 if PYAUTOGUI_AVAILABLE:
                     btn_map = {"left": "left", "right": "right", "middle": "middle", "x1": "left", "x2": "right"}
                     pyautogui.click(button=btn_map.get(btn_name, "left"))
-                    self.signals.log_event.emit(f"[Auto] Souris {btn_name}")
+                    self.signals.log_event.emit(tr('[Auto] Mouse button: {button}', button=btn_name))
             else:
                 if PYAUTOGUI_AVAILABLE: pyautogui.press(key_str)
         except Exception as e:
-            self.signals.log_event.emit(f"[Auto] Erreur touche: {e}")
+            self.signals.log_event.emit(tr('[Auto] Could not press the key: {error}', error=e))
 
     def _do_queue_action(self):
         key = self.config.get("queue_key", "key:return")
-        self.signals.log_event.emit(f"[Auto] Rejouer → {_key_display(key)}")
+        self.signals.log_event.emit(tr('[Auto] Queue → {key}', key=_key_display(key)))
         self._thread_pool.submit(self._press_key, key)
 
     def _do_freeplay_action(self):
         key = self.config.get("freeplay_key", "key:f")
-        self.signals.log_event.emit(f"[Auto] Freeplay → {_key_display(key)}")
+        self.signals.log_event.emit(tr('[Auto] Free Play → {key}', key=_key_display(key)))
         self._thread_pool.submit(self._press_key, key)
 
     def _do_auto_gg(self):
         key = self.config.get("auto_gg_key", "key:t")
         text = self.config.get("auto_gg_text", "gg")
-        self.signals.log_event.emit(f"[Auto] Auto-GG → '{text}'")
+        self.signals.log_event.emit(tr("[Auto] Auto-GG → '{text}'", text=text))
         
         def _macro():
             self._press_key(key)
@@ -533,42 +538,56 @@ class MainApp(QMainWindow):
                 time.sleep(0.01)  # Minimal buffer before pressing Enter
                 pyautogui.press("enter")
             except Exception as e:
-                self.signals.log_event.emit(f"[Auto] Erreur macro: {e}")
+                self.signals.log_event.emit(tr('[Auto] Macro failed: {error}', error=e))
         self._thread_pool.submit(_macro)
 
     def _on_theme_toggled(self, theme: str):
-        """Enregistre le thème choisi et propose de relancer.
+        """Record the chosen theme and propose to restart.
 
-        Beaucoup de widgets portent une feuille de style posée à la
-        construction : seul un redémarrage garantit un rendu homogène."""
+        Many widgets carry a style sheet placed on the construction:
+        only a restart ensures a homogeneous rendering."""
         if self.config.get("ui_theme", "dark") == theme:
             return
         self.config["ui_theme"] = theme
         self.config.save()
-        self._prompt_restart("Thème", "clair" if theme == "light" else "sombre")
+        self._prompt_restart()
 
     def _on_language_changed(self, lang: str):
-        if self.config.get("ui_language", "fr") == lang:
+        if lang not in LANGUAGES:
             return
-        self.config["ui_language"] = lang
-        self.config.save()
-        self._prompt_restart("Langue", "Français" if lang == "fr" else "English")
+        if self.config.get("ui_language") != lang:
+            self.config["ui_language"] = lang
+            self.config.save()
+        self.language.set_language(lang)
+        self.titlebar.set_language(self.language.preference, self.language.language,
+                                   self.language.using_fallback)
+        self.topbar.set_title(self._page_titles[self._pages.currentIndex()])
+        self.stats_tab.retranslate_dynamic()
+        self.settings_tab.update_developer_status(self.settings_tab._developers_for_display)
+        self.overlay_auto_tab._refresh_ball_speed_text()
+        stats = self._build_stats_dict()
+        self.overlay_win.update_stats(stats)
+        self.overlay_auto_tab.refresh_preview(stats)
+        self.players_overlay_win.update_players(self.players_overlay_win._players)
+        self.ingame_mmr_overlay.retranslate()
+        self.result_overlay.update()
+        self.controller_overlay.update()
+        self._browser_locale = browser_locale(self.language)
+        self._push_sse("locale", self._browser_locale)
 
-    def _prompt_restart(self, what: str, value: str):
+    def _prompt_restart(self):
         box = QMessageBox(self)
-        box.setWindowTitle(what)
+        box.setWindowTitle(tr("Theme"))
         box.setIcon(QMessageBox.Icon.Information)
-        box.setText(f"{what} : {value}")
-        box.setInformativeText(
-            "Le changement sera appliqué au prochain démarrage.\n"
-            "Redémarrer BakkyTrack maintenant ?")
+        box.setText(tr("Light theme") if self.config.get("ui_theme") == "light" else tr("Dark theme"))
+        bind_text(box, message('This change takes effect the next time BakkyTrack starts.\nRestart BakkyTrack now?'), 'setInformativeText')
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
         if box.exec() == QMessageBox.StandardButton.Yes:
             self._restart_app()
 
     def _restart_app(self):
-        """Relance l'exécutable puis ferme l'instance courante."""
+        """Relaunch the executable and then close the current instance."""
         try:
             import subprocess
             if getattr(sys, "frozen", False):
@@ -578,24 +597,24 @@ class MainApp(QMainWindow):
             env = dict(os.environ)
             for k in ("_MEIPASS", "_MEIPASS2"):
                 env.pop(k, None)
-            # La nouvelle instance attend la fin de celle-ci avant de prendre
-            # le mutex et le port HTTP local.
+            # The new instance waits for the current instance to exit
+            # before acquiring the mutex and the local HTTP port.
             env["BAKKYTRACK_RESTART_PARENT"] = str(os.getpid())
             subprocess.Popen(args, env=env, close_fds=True)
         except Exception as e:
-            self.signals.log_event.emit(f"[UI] Redémarrage impossible : {str(e)[:60]}")
+            self.signals.log_event.emit(tr('[UI] Could not restart: {error}', error=str(e)[:60]))
             return
         QTimer.singleShot(0, self.close)
 
     def _go_to_page(self, index: int):
-        """Affiche une page et synchronise barre latérale et titre."""
+        """Show page and synchronize sidebar and title."""
         self._pages.setCurrentIndex(index)
         self.sidebar.select(index)
         if 0 <= index < len(self._page_titles):
             self.topbar.set_title(self._page_titles[index])
 
     def _log_event_to_file(self, msg: str):
-        """Recopie les événements applicatifs dans le fichier de log."""
+        """Copy the application events to the log file."""
         try:
             print(f"[{time.strftime('%H:%M:%S')}] {msg}")
         except Exception:
@@ -604,7 +623,7 @@ class MainApp(QMainWindow):
     def _on_game_phase_changed(self, phase: str):
         if phase == "lobby":
             self.sound.clear_opponents_cache(self.match.detected_player_primary_id)
-            self.signals.log_event.emit("[MMR] Cache in-game réinitialisé pour le nouveau match.")
+            self.signals.log_event.emit(tr('[MMR] In-game cache cleared for the new match.'))
 
         if not self.config.get("streamer_mode", False): return
         if phase == "lobby": self._apply_streamer_bar(True)
@@ -619,10 +638,10 @@ class MainApp(QMainWindow):
     def _apply_streamer_mode(self, enabled: bool):
         if enabled:
             self._apply_streamer_bar(True)
-            self.signals.log_event.emit("[Streamer] Mode activé — barre noire + mute son")
+            self.signals.log_event.emit(tr('[Streamer] Mode enabled. Black bar and audio muting active.'))
         else:
             self._apply_streamer_bar(False)
-            self.signals.log_event.emit("[Streamer] Mode désactivé — son restauré")
+            self.signals.log_event.emit(tr('[Streamer] Mode disabled. Audio restored.'))
 
     def _build_stats_dict(self):
         total = self.wins + self.losses
@@ -649,7 +668,7 @@ class MainApp(QMainWindow):
             self.overlay_win.update_stats(stats)
             if stats != self._last_sse_stats:
                 self._last_sse_stats = stats
-                self._push_sse("stats", stats)  # _push_sse est déjà asynchrone
+                self._push_sse("stats", stats)  # _push_sse is already asynchronous
             self.overlay_auto_tab.refresh_preview(stats)
 
     def _start_hotkey_listener(self):
@@ -660,10 +679,10 @@ class MainApp(QMainWindow):
         if sys.platform != "win32": return
         try: import ctypes
         except ImportError: return
-        # _cfg_refresh à 20 pour lire la touche configurée dès la 1re itération
+        # _cfg_refresh at 20 to read the configured key from the 1st iteration
         prev_pressed  = False; cached_key = None; cached_vk = None; _cfg_refresh = 20
-        # self._running (et non self.match._running) : un restart() du MatchService
-        # mettait _running à False 250ms et tuait définitivement cette boucle.
+        # self._running (not self.match._running): a matchservice restorer
+        # put _running to False 250ms and definitely killed this loop.
         while self._running:
             time.sleep(0.1); _cfg_refresh += 1
             if _cfg_refresh >= 20:
@@ -715,14 +734,14 @@ class MainApp(QMainWindow):
             self.signals.encounters_updated.emit()
             self._emit_recent_history()
         except Exception as exc:
-            self.signals.log_event.emit(f"[Historique] Sauvegarde impossible : {exc}")
+            self.signals.log_event.emit(tr('[History] Could not save the match: {error}', error=exc))
 
     def _update_report_mmr(self, report, mmr_end, change):
         try:
             self.db.update_match_mmr(report["report_id"], mmr_end, change)
             self._emit_recent_history()
         except Exception as exc:
-            self.signals.log_event.emit(f"[Historique] MMR indisponible : {exc}")
+            self.signals.log_event.emit(tr('[History] MMR unavailable: {error}', error=exc))
 
     def _on_own_mmr_fetched(self, snapshot):
         if not self._running:
@@ -737,8 +756,8 @@ class MainApp(QMainWindow):
             mmr_end = values.get("mmr")
             if not candidates or mmr_end is None:
                 continue
-            # Si plusieurs matchs attendent une réponse, leur delta individuel
-            # n'est pas connu. Ne pas attribuer le delta de session à chacun.
+            # If several matches await an answer, their individual delta
+            # is not known. Do not assign the session delta to each.
             latest = candidates[-1]
             change = None
             baseline = latest.get("mmr_start")
@@ -761,7 +780,7 @@ class MainApp(QMainWindow):
             self.db.prefetch_encounters(names)
             self.signals.encounters_updated.emit()
         except Exception as exc:
-            self.signals.log_event.emit(f"[Historique joueurs] {exc}")
+            self.signals.log_event.emit(tr('[Player history] {error}', error=exc))
 
     def _refresh_own_ingame_cache(self):
         my_pid = self.match.detected_player_primary_id
@@ -778,7 +797,7 @@ class MainApp(QMainWindow):
         found = developers_in_match(players, self.config.get("developer_accounts", ""))
         for key, name in found.items():
             if key not in self._developer_matches:
-                self.signals.log_event.emit(f"[Développeur détecté dans le match] {name}")
+                self.signals.log_event.emit(tr('[Developer detected in the match] {name}', name=name))
                 self.signals.trigger_sound.emit("developer_detected")
         self._developer_matches = found
         if hasattr(self, "settings_tab"):
@@ -799,8 +818,8 @@ class MainApp(QMainWindow):
         if htype == "controller":
             btn = self.config.get("overlay_hotkey_controller_btn", 0)
             if btn == 0: return False
-            # Pas de pump() ici : on est sur un thread secondaire et
-            # get_gamepad_state() pompe déjà SDL lui-même (thread-safe).
+            # No push() here: we're on a secondary thread and
+            # get_gamepad_state() pump already SDL itself (thread-safe).
             xi = get_gamepad_state()
             return bool(xi and (xi.Gamepad.wButtons & btn) == btn)
         else:
@@ -839,7 +858,7 @@ class MainApp(QMainWindow):
             self._overlay_hold_refresh_timer.start(1000)
 
     def _do_overlay_refresh(self):
-        # Un seul snapshot du cache (copie thread-safe) pour la comparaison ET l'affichage
+        # Only one snapshot of the cache (copy thread-safe) for comparison AND display
         stats_cache = self.sound.ingame_stats_cache
         new_data = (
             self.match.current_players, str(stats_cache),
@@ -881,11 +900,11 @@ class MainApp(QMainWindow):
         try: self._ingame_timer.stop()
         except Exception: pass
         self.match.stop()
-        # Ne pas laisser le pool d'IO garder le processus vivant après la
-        # fermeture (les workers de ThreadPoolExecutor ne sont pas daemon).
+        # Do not let the IO pool keep the process alive after
+        # closing (ThreadPoolExecutor workers are not daemon).
         try:
             self._thread_pool.shutdown(wait=False, cancel_futures=True)
-        except TypeError:  # Python < 3.9, pour les installations portables
+        except TypeError:  # Python < 3.9 for portable installations
             try: self._thread_pool.shutdown(wait=False)
             except Exception: pass
         except Exception: pass
@@ -902,14 +921,14 @@ class MainApp(QMainWindow):
         except Exception: pass
         try: shutdown_gamepad()
         except Exception: pass
-        # Les résultats déjà reçus doivent être commit même si l'utilisateur
-        # ferme aussitôt l'application. Fermer SQLite après les travaux en file.
+        # The results already received must be committed even if the user closes
+        # the application immediately. Close SQLite after the work in file.
         self._history_pool.submit(self.db.close)
         self._history_pool.shutdown(wait=False)
         super().closeEvent(event)
-        # Certaines fenêtres d'overlay peuvent être masquées mais encore
-        # enregistrées comme top-level Qt ; demander explicitement la sortie
-        # évite que l'event loop reste en arrière-plan après la fermeture.
+        # Some overlay windows can be hidden but still recorded as
+        # top-level Qt; explicitly asking the output avoids the
+        # event loop remaining in the background after closing.
         app = QApplication.instance()
         if app is not None:
             app.quit()
@@ -928,23 +947,29 @@ class MainApp(QMainWindow):
     def _start_http_server(self):
         app = self
         app._sse_clients = []
-        # Sérialise les écritures SSE : le keepalive (thread du handler) et les
-        # pushs de stats (threads _push_sse) écrivent sur les mêmes sockets —
-        # sans verrou les trames s'entremêlent et corrompent le flux (OBS fige).
+        # Serializes SSE writings: the keepalive (handler thread) and stat
+        # pushes (_push_sse threads) write on the same sockets without —
+        # locking the frames intertwine and corrupt the flow (OBS freeze).
         app._sse_lock = threading.Lock()
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 path = self.path.lstrip("/")
-                if path.endswith(".html") and "/" not in path:
+                if (path.endswith(".html") and "/" not in path) or path == "overlay-i18n.js":
                     data = app._load_overlay(path)
                     if data:
-                        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+                        content_type = "text/javascript" if path.endswith(".js") else "text/html"
+                        self.send_response(200); self.send_header("Content-Type", f"{content_type}; charset=utf-8")
                         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data)
                     else:
-                        msg = f"Overlay '{path}' introuvable dans overlays/".encode()
-                        self.send_response(404); self.send_header("Content-Type", "text/plain")
+                        msg = tr("Overlay '{name}' was not found.", name=path).encode()
+                        self.send_response(404); self.send_header("Content-Type", "text/plain; charset=utf-8")
                         self.end_headers(); self.wfile.write(msg)
+                elif self.path == "/locale":
+                    payload = json.dumps(app._browser_locale).encode()
+                    self.send_response(200); self.send_header("Content-Type", "application/json")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(payload)
                 elif self.path == "/stats":
                     payload = json.dumps(app._build_stats_dict()).encode()
                     self.send_response(200); self.send_header("Content-Type", "application/json")
@@ -957,9 +982,11 @@ class MainApp(QMainWindow):
                     try:
                         data = json.dumps(app._build_stats_dict())
                         with app._sse_lock:
-                            self.wfile.write(f"event: stats\ndata: {data}\n\n".encode()); self.wfile.flush()
+                            locale = json.dumps(app._browser_locale)
+                            self.wfile.write(f"event: stats\ndata: {data}\n\nevent: locale\ndata: {locale}\n\n".encode())
+                            self.wfile.flush()
+                            app._sse_clients.append(self.wfile)
                     except Exception: return
-                    app._sse_clients.append(self.wfile)
                     try:
                         while True:
                             time.sleep(15)
@@ -980,8 +1007,8 @@ class MainApp(QMainWindow):
         threading.Thread(target=run, daemon=True).start()
 
     def _push_sse(self, event_type: str, data: dict):
-        """Push SSE asynchrone — jamais d'écriture socket sur le thread GUI
-        (un client OBS lent/déconnecté bloquerait l'application)."""
+        """Push SSE asynchronous — Never Socket Writing on the GUI thread
+        (a slow or disconnected OBS client would block the application)."""
         if not hasattr(self, "_sse_clients") or not self._sse_clients: return
         threading.Thread(target=self._push_sse_impl,
                          args=(event_type, data), daemon=True).start()
@@ -1000,15 +1027,18 @@ class MainApp(QMainWindow):
     # ── Auto-Updater ──────────────────────────────────────────────────────────
     def _on_update_available(self, version, notes, download_url):
         msg = QMessageBox(self)
-        msg.setWindowTitle("Mise à jour disponible")
-        msg.setText(f"La version v{version} de BakkyTrack est disponible !\n\n{notes}")
-        msg.setInformativeText("Voulez-vous la télécharger et l'installer maintenant ?")
+        bind_text(msg, message('Update available'), 'setWindowTitle')
+        bind_text(msg, message("BakkyTrack v{version} is available!\n\n{notes}",
+                               version=version, notes=notes))
+        bind_text(msg, message('Download and install it now?'), 'setInformativeText')
         msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         msg.setDefaultButton(QMessageBox.StandardButton.Yes)
         
         if msg.exec() == QMessageBox.StandardButton.Yes:
-            self._progress_dialog = QProgressDialog("Téléchargement de la mise à jour...", "Annuler", 0, 100, self)
-            self._progress_dialog.setWindowTitle("Mise à jour")
+            self._progress_dialog = QProgressDialog("", "", 0, 100, self)
+            bind_text(self._progress_dialog, message("Downloading update…"), "setLabelText")
+            bind_text(self._progress_dialog, message("Cancel"), "setCancelButtonText")
+            bind_text(self._progress_dialog, message('Update'), 'setWindowTitle')
             self._progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
             self._progress_dialog.setAutoClose(True)
             self._progress_dialog.show()
@@ -1026,17 +1056,18 @@ class MainApp(QMainWindow):
     def _on_update_error(self, err_msg):
         if hasattr(self, '_progress_dialog'):
             self._progress_dialog.cancel()
-        QMessageBox.warning(self, "Erreur de mise à jour", f"Le téléchargement a échoué :\n{err_msg}")
+        QMessageBox.warning(self, tr('Update failed'),
+                            tr("Download failed:\n{error}", error=err_msg))
 
     def _check_and_configure_rl_api(self):
-        """Lance la vérification de l'API RL dans un thread pour ne pas bloquer le GUI."""
+        """Launch the API RL check in a thread to avoid blocking the GUI."""
         import threading
         threading.Thread(target=self._check_and_configure_rl_api_impl, daemon=True).start()
 
     _RL_VARIANTS = ["rocketleague", "Rocket League", "RocketLeague"]
 
     def _rl_config_dirs_default(self):
-        """Emplacements d'installation classiques (Epic / Steam sur C:)."""
+        """Check the standard Epic and Steam installation paths on C:."""
         import os
         base_paths = [
             r"C:\Program Files\Epic Games", r"C:\Program Files (x86)\Epic Games",
@@ -1053,9 +1084,9 @@ class MainApp(QMainWindow):
         return found
 
     def _rl_config_dirs_from_steam_libraries(self):
-        """Lit les bibliothèques Steam déclarées (libraryfolders.vdf).
+        """Reads declared Steam libraries (libraryfolders.vdf).
 
-        Couvre les installations sur un second disque, cas le plus fréquent."""
+        Covers installations on a second disk, the most common case."""
         import os, re
         found = []
         vdf_candidates = [
@@ -1070,7 +1101,7 @@ class MainApp(QMainWindow):
                     content = f.read()
             except Exception:
                 continue
-            # Les entrées "path" du VDF pointent la racine de chaque bibliothèque.
+            # The path entries of the VDF point to the root of each library.
             for lib in re.findall(r'"path"\s+"([^"]+)"', content):
                 lib = lib.replace("\\\\", "\\")
                 for variant in self._RL_VARIANTS:
@@ -1081,7 +1112,7 @@ class MainApp(QMainWindow):
         return found
 
     def _rl_config_dirs_from_epic_manifests(self):
-        """Lit les manifestes Epic (%PROGRAMDATA%) pour trouver le dossier réel."""
+        """Reads Epic manifests (%PROGRAMDATA%) to find the real folder."""
         import os, json as _json
         found = []
         man_dir = os.path.join(os.environ.get("PROGRAMDATA", r"C:\ProgramData"),
@@ -1110,9 +1141,7 @@ class MainApp(QMainWindow):
         return found
 
     def _rl_config_dirs_from_running_process(self):
-        """Déduit le dossier depuis RocketLeague.exe s'il tourne déjà.
-
-        Fonctionne quelle que soit l'installation (disque, launcher, portable)."""
+        """Find the config through the running game, regardless of install method."""
         import os
         found = []
         try:
@@ -1140,10 +1169,10 @@ class MainApp(QMainWindow):
         return found
 
     def _rl_config_dirs_scan_drives(self):
-        """Dernier recours : balaye les disques locaux à profondeur limitée.
+        """Last resort: sweeps local disks at limited depth.
 
-        Ne descend que dans les racines de jeux courantes pour éviter de parcourir
-        tout le disque (coûteux et inutile)."""
+        Only descends into the roots of common games to avoid
+        browsing the entire disk (costy and useless)."""
         import os, string
         found = []
         roots = []
@@ -1165,9 +1194,9 @@ class MainApp(QMainWindow):
         return found
 
     def _rl_config_dirs_from_setting(self):
-        """Dossier choisi à la main dans les Paramètres (prioritaire).
+        """Hand selected folder in Settings (priority).
 
-        On accepte aussi bien la racine du jeu que le dossier TAGame/Config."""
+        Both the root of the game and the TAGame/Config. folder are accepted."""
         import os
         raw = (self.config.get("rl_install_path", "") or "").strip()
         if not raw:
@@ -1184,33 +1213,33 @@ class MainApp(QMainWindow):
         return []
 
     def _find_rl_config_dirs(self):
-        """Cherche les dossiers de config RL, du moins coûteux au plus coûteux.
+        """Search for RL config files, at least expensive to most expensive.
 
-        On ne s'arrête pas au premier trouvé : une même machine peut avoir la
-        version Epic ET la version Steam, et les deux doivent être configurées."""
+        One does not stop at the first found: the same machine can have the
+        Epic version AND the Steam version, and both must be configured."""
         manual = self._rl_config_dirs_from_setting()
         if manual:
-            self.signals.log_event.emit(f"[API] Dossier Rocket League défini manuellement.")
+            self.signals.log_event.emit(tr('[API] Using the manually selected Rocket League folder.'))
             return manual
         found = list(self._rl_config_dirs_default())
         strategies = [
-            ("bibliothèques Steam", self._rl_config_dirs_from_steam_libraries),
-            ("manifestes Epic",     self._rl_config_dirs_from_epic_manifests),
-            ("processus RL",        self._rl_config_dirs_from_running_process),
-            ("scan des disques",    self._rl_config_dirs_scan_drives),
+            (tr("Steam libraries"), self._rl_config_dirs_from_steam_libraries),
+            (tr("Epic manifests"), self._rl_config_dirs_from_epic_manifests),
+            (tr("the running game"), self._rl_config_dirs_from_running_process),
+            (tr("the drive scan"), self._rl_config_dirs_scan_drives),
         ]
         for label, strategy in strategies:
             if found:
-                break  # les emplacements standards ont suffi
+                break  # The standard locations were sufficient.
             try:
                 extra = strategy()
             except Exception as e:
-                self.signals.log_event.emit(f"[API] Détection ({label}) échouée : {str(e)[:60]}")
+                self.signals.log_event.emit(tr('[API] Detection via {method} failed: {error}', method=label, error=str(e)[:60]))
                 continue
             if extra:
-                self.signals.log_event.emit(f"[API] Rocket League trouvé via {label}.")
+                self.signals.log_event.emit(tr('[API] Found Rocket League via {method}.', method=label))
                 found.extend(extra)
-        # Dédoublonnage en conservant l'ordre
+        # Splitting by keeping the order
         seen, uniq = set(), []
         for d in found:
             key = os.path.normcase(os.path.abspath(d))
@@ -1224,8 +1253,7 @@ class MainApp(QMainWindow):
         found = self._find_rl_config_dirs()
         if not found:
             self.signals.log_event.emit(
-                "[API] Dossier de config Rocket League introuvable — "
-                "configure le port manuellement dans l'onglet Stats.")
+                tr('[API] Rocket League config folder unavailable. Set the port manually in Statistics.'))
 
         needs_modification = False
         try:
@@ -1265,16 +1293,15 @@ class MainApp(QMainWindow):
                 si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 out = subprocess.run(["tasklist"], capture_output=True, text=True, startupinfo=si)
                 if "rocketleague.exe" in out.stdout.lower() or "rocket league.exe" in out.stdout.lower():
-                    self.signals.log_event.emit("[API] API reconfigurée - Jeu en cours, notification affichée.")
+                    self.signals.log_event.emit(tr('[API] StatsAPI reconfigured. Restart the running game to apply the change.'))
                     self.signals.api_restart_required.emit()
             except Exception as e:
-                self.signals.log_event.emit(f"[API] Erreur verification tasklist : {e}")
+                self.signals.log_event.emit(tr('[API] Could not check for the running game: {error}', error=e))
 
     def _schedule_rl_restart_notice(self):
         QTimer.singleShot(2000, self._show_rl_restart_notice)
 
     def _show_rl_restart_notice(self):
         QMessageBox.information(
-            self, "API configurée automatiquement",
-            "La StatsAPI de Rocket League a été configurée.\n\n"
-            "Redémarre Rocket League pour appliquer les changements.")
+            self, tr('StatsAPI configured automatically'),
+            tr('The Rocket League StatsAPI has been configured.\n\nRestart Rocket League to apply the changes.'))

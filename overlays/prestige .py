@@ -2,17 +2,18 @@
 """
 Overlay 'prestige'  —  380 × 178 px
 ═══════════════════════════════════════════════════════════════════
-Style : holographique cristallin, multi-couches, animations 60 fps
+Style: layered crystalline hologram with animations at 60 fps
 ─────────────────────────────────────────────────────────────────
-• Grille hexagonale subtile en arrière-plan
-• Particules cyan flottantes avec halos radials
-• Bordure prismatique à rotation lente (bleu→cyan→orange→or)
-• Arc winrate dégradé avec tip lumineux et pulsation
-• Section stats : badge rang, pilules W/L, streak pulsant, MMR doré
-• Barre W/L en bas avec reflet et marqueur 50 %
-• Reflet glassmorphism en haut
+Subtle hexagonal grid in the background
+Floating cyan particles with radial halos
+Slow rotational prismatic border (blue→cyan→orange→or)
+Winrate bow gradient with luminous tip and pulsation
+Stats section: badge row, W/L pills, pulsed stretch, golden MMR
+W/L bar at the bottom with 50 % reflection and marker
+Glassmorphic reflection top
 """
 
+from i18n import fitted_font, number, percent, rank_name, tr
 import sys, os, math, random
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QPointF
 from PyQt6.QtWidgets import QWidget
@@ -72,7 +73,7 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(*OVERLAY_SIZE)
 
-        # ── Données ──
+        # ── Data ──
         self._wins        = 0
         self._losses      = 0
         self._winrate     = 0.5
@@ -84,7 +85,7 @@ class Overlay(QWidget):
         self._tier_id     = 0
         self._mmr_mode    = "both"
 
-        # ── État d'animation ──
+        # ── Animated state ──
         self._tick    = 0
         self._pulse   = 0.0
         self._pulse_dir = 1
@@ -104,7 +105,7 @@ class Overlay(QWidget):
         super().hideEvent(event)
 
     # ──────────────────────────────────────────────────────────────
-    #  Particules
+    #  Particles
     # ──────────────────────────────────────────────────────────────
     def _init_particles(self):
         W, H = OVERLAY_SIZE
@@ -125,12 +126,12 @@ class Overlay(QWidget):
         W, H = OVERLAY_SIZE
         self._tick += 1
 
-        # Pulsation sinusoïdale douce
+        # Gentle sinusoidal pulsation
         self._pulse += 0.022 * self._pulse_dir
         if   self._pulse >= 1.0: self._pulse_dir = -1
         elif self._pulse <= 0.0: self._pulse_dir =  1
 
-        # Mise à jour particules
+        # Particulate update
         for p in self._particles:
             p['x']    += p['vx']
             p['y']    += p['vy']
@@ -147,7 +148,7 @@ class Overlay(QWidget):
         self.update()
 
     # ──────────────────────────────────────────────────────────────
-    #  paintEvent principal
+    #  Main paint event
     # ──────────────────────────────────────────────────────────────
     def paintEvent(self, event):
         p = QPainter(self)
@@ -166,19 +167,19 @@ class Overlay(QWidget):
         p.end()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 1 — Fond
+    #  Layer 1 — Background
     # ──────────────────────────────────────────────────────────────
     def _draw_background(self, p, W, H):
         r = 14
         rect = QRectF(0, 0, W, H)
 
-        # Ombres portées empilées
+        # Stabbed shadows
         for i in range(7, 0, -1):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(QColor(0, 0, 0, 18)))
             p.drawRoundedRect(QRectF(i * .5, i * .5, W, H), r, r)
 
-        # Fond dégradé radial principal
+        # Main radial degraded bottom
         grad = QRadialGradient(W * .35, H * .28, W * .82)
         grad.setColorAt(0.0, QColor("#1C2030"))
         grad.setColorAt(0.55, QColor("#12151C"))
@@ -186,14 +187,14 @@ class Overlay(QWidget):
         p.setBrush(QBrush(grad)); p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(rect, r, r)
 
-        # Halo bleu haut-gauche
+        # Halo high-left blue
         g1 = QRadialGradient(55, 30, 110)
         g1.setColorAt(0.0, QColor(26, 140, 255, 28))
         g1.setColorAt(1.0, QColor(26, 140, 255, 0))
         p.setBrush(QBrush(g1))
         p.drawRoundedRect(rect, r, r)
 
-        # Halo orange bas-droite
+        # Low-right orange Halo
         g2 = QRadialGradient(W - 45, H - 22, 130)
         g2.setColorAt(0.0, QColor(255, 107, 0, 22))
         g2.setColorAt(1.0, QColor(255, 107, 0, 0))
@@ -201,7 +202,7 @@ class Overlay(QWidget):
         p.drawRoundedRect(rect, r, r)
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 2 — Grille hexagonale
+    #  Layer 2 — Hexagonal grid
     # ──────────────────────────────────────────────────────────────
     def _draw_hex_grid(self, p, W, H):
         p.save()
@@ -225,7 +226,7 @@ class Overlay(QWidget):
         p.restore()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 3 — Particules flottantes
+    #  Layer 3 — Floating particles
     # ──────────────────────────────────────────────────────────────
     def _draw_particles(self, p):
         p.save()
@@ -251,7 +252,7 @@ class Overlay(QWidget):
         p.restore()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 4 — Bordure prismatique
+    #  Layer 4 — Prismatic border
     # ──────────────────────────────────────────────────────────────
     def _draw_border(self, p, W, H):
         p.save()
@@ -265,18 +266,18 @@ class Overlay(QWidget):
         grad.setColorAt(1.00, QColor(26, 140, 255, 210))
 
         r = 14
-        # Ligne extérieure prismatique
+        # Presmatic outer line
         p.setPen(QPen(QBrush(grad), 1.6))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(0.8, 0.8, W - 1.6, H - 1.6), r, r)
 
-        # Ligne intérieure très subtile (verre)
+        # Very subtle inner line (glass)
         p.setPen(QPen(QColor(255, 255, 255, 14), 1.0))
         p.drawRoundedRect(QRectF(2.0, 2.0, W - 4.0, H - 4.0), r - 1, r - 1)
         p.restore()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 5 — Arc winrate (côté gauche)
+    #  Layer 5 — Arc winrate (left side)
     # ──────────────────────────────────────────────────────────────
     def _draw_winrate_arc(self, p):
         p.save()
@@ -286,7 +287,7 @@ class Overlay(QWidget):
         R_mid    = (R_out + R_in) / 2
         stroke_w = R_out - R_in - 2
 
-        # ── Fond disque ──
+        # ── Background disc ──
         p.setPen(Qt.PenStyle.NoPen)
         bg = QRadialGradient(cx, cy, R_out)
         bg.setColorAt(0.0, QColor("#1C2030"))
@@ -304,20 +305,20 @@ class Overlay(QWidget):
         p.drawEllipse(QRectF(cx - R_out - 12, cy - R_out - 12,
                              (R_out + 12) * 2, (R_out + 12) * 2))
 
-        # ── Rect pour drawArc (centré sur R_mid) ──
+        # ── Rect for drawArc (centered on R_mid) ──
         half = R_mid
         arc_rect = QRectF(cx - half, cy - half, half * 2, half * 2)
 
-        # Track (fond de l'arc)
+        # Track (ground of arc)
         pen_track = QPen(QColor(20, 24, 36), stroke_w)
         pen_track.setCapStyle(Qt.PenCapStyle.FlatCap)
         p.setPen(pen_track)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        ARC_START = 225   # degrés
+        ARC_START = 225   # degrees
         ARC_SPAN  = 270
         p.drawArc(arc_rect, ARC_START * 16, -ARC_SPAN * 16)
 
-        # ── Arc rempli par segments (dégradé simulé) ──
+        # ── Arc filled by segments (simulated degradation) ──
         win_span = ARC_SPAN * self._winrate
         if win_span > 0:
             if self._winrate >= 0.60:
@@ -341,7 +342,7 @@ class Overlay(QWidget):
                           int((ARC_START - i * seg) * 16),
                           int((-seg - 0.5) * 16))
 
-            # Tip lumineux à l'extrémité
+            # Bright tip at the end
             tip_rad = math.radians(ARC_START - win_span)
             tip_x   = cx + R_mid * math.cos(tip_rad)
             tip_y   = cy - R_mid * math.sin(tip_rad)
@@ -363,40 +364,41 @@ class Overlay(QWidget):
         p.drawEllipse(QRectF(cx - R_in + 2, cy - R_in + 2,
                              (R_in - 2) * 2, (R_in - 2) * 2))
 
-        # ── Texte winrate ──
+        # ── Text winrate ──
         wr_pct = int(self._winrate * 100)
         font_big = QFont("Consolas", 17, QFont.Weight.Bold)
         p.setFont(font_big)
         p.setPen(QPen(QColor(C_TEXT)))
         p.drawText(QRectF(cx - 34, cy - 17, 68, 26),
-                   Qt.AlignmentFlag.AlignCenter, f"{wr_pct}%")
+                   Qt.AlignmentFlag.AlignCenter, percent(wr_pct))
 
+        win_rate = tr("WIN RATE")
         font_sm = QFont("Consolas", 6, QFont.Weight.Normal)
-        p.setFont(font_sm)
+        p.setFont(fitted_font(font_sm, win_rate, 70))
         p.setPen(QPen(QColor(C_MUTE)))
-        p.drawText(QRectF(cx - 28, cy + 10, 56, 14),
-                   Qt.AlignmentFlag.AlignCenter, "WIN RATE")
+        p.drawText(QRectF(cx - 35, cy + 10, 70, 14),
+                   Qt.AlignmentFlag.AlignCenter, win_rate)
 
-        # Etiquettes W / L aux extrémités
+        # W/L labels at the ends
         font_ends = QFont("Consolas", 7, QFont.Weight.Bold)
         p.setFont(font_ends)
         p.setPen(QPen(QColor(LOSS_RED)))
         p.drawText(QRectF(cx - R_out - 4, cy + int(R_out * .50), 20, 14),
-                   Qt.AlignmentFlag.AlignCenter, "L")
+                   Qt.AlignmentFlag.AlignCenter, tr("L"))
         p.setPen(QPen(QColor(WIN_GREEN)))
         p.drawText(QRectF(cx + R_out - 16, cy + int(R_out * .50), 20, 14),
-                   Qt.AlignmentFlag.AlignCenter, "W")
+                   Qt.AlignmentFlag.AlignCenter, tr("W"))
 
         p.restore()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 6 — Section stats droite
+    #  Layer 6 — Section straight stats
     # ──────────────────────────────────────────────────────────────
     def _draw_stats(self, p, W, H):
         p.save()
         x0 = 178
 
-        # Séparateur vertical dégradé
+        # Degraded vertical separator
         sep = QLinearGradient(x0 - 1, 14, x0 - 1, H - 22)
         sep.setColorAt(0.0, QColor(26, 140, 255, 0))
         sep.setColorAt(0.3, QColor(26, 140, 255, 120))
@@ -408,7 +410,7 @@ class Overlay(QWidget):
         # ── Badge rang ──
         BADGE_X = x0 + 7
         BADGE_Y = 14
-        BADGE_H = 40          # un peu plus haut pour accueillir 2 lignes
+        BADGE_H = 40          # a little higher to accommodate 2 lines
         BADGE_W = W - x0 - 18
         br = QRectF(BADGE_X, BADGE_Y, BADGE_W, BADGE_H)
         rg = QLinearGradient(br.left(), 0, br.right(), 0)
@@ -417,11 +419,11 @@ class Overlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(rg))
         p.drawRoundedRect(br, 6, 6)
-        # Accent gauche
+        # Left Accent
         p.setBrush(QBrush(QColor(C_BLUE)))
         p.drawRoundedRect(QRectF(BADGE_X, BADGE_Y, 3, BADGE_H), 1.5, 1.5)
 
-        # ── Icône rang (28×28, centrée verticalement dans le badge) ──
+        # ── Range icon (28×28, vertically centered in badge) ──
         ICON_SIZE = 28
         rank_icon = _get_rank_pixmap(self._tier_id, ICON_SIZE)
         icon_x = BADGE_X + 8
@@ -432,19 +434,19 @@ class Overlay(QWidget):
         else:
             text_x = BADGE_X + 16
 
-        # ── Texte rang — word wrap sur 2 lignes si nécessaire ──
+        # ── Text row — word wrap on 2 lines if necessary ──
         font_rank = QFont("Consolas", 10, QFont.Weight.Bold)
         p.setFont(font_rank)
         p.setPen(QPen(QColor(C_TEXT)))
         p.drawText(
             QRectF(text_x, BADGE_Y + 2, W - text_x - 12, BADGE_H - 4),
             Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap,
-            self._rank,
+            rank_name(self._rank),
         )
 
         # ── Pilules W / L ──
-        self._draw_stat_pill(p, x0 + 8, 58, "W", str(self._wins),  QColor(WIN_GREEN))
-        self._draw_stat_pill(p, x0 + 100, 58, "L", str(self._losses), QColor(LOSS_RED))
+        self._draw_stat_pill(p, x0 + 8, 58, tr("W"), number(self._wins), QColor(WIN_GREEN))
+        self._draw_stat_pill(p, x0 + 100, 58, tr("L"), number(self._losses), QColor(LOSS_RED))
 
         # ── Streak ──
         if self._streak_val > 0 and self._streak_type:
@@ -490,7 +492,9 @@ class Overlay(QWidget):
         is_win   = self._streak_type == "win"
         sc       = QColor(WIN_GREEN) if is_win else QColor(LOSS_RED)
         icon     = "W" if is_win else "L"
-        label    = f"{icon}  {self._streak_val} {'WIN' if is_win else 'LOSS'} STREAK"
+        streak = (tr("WIN STREAK: {count}", count=number(self._streak_val)) if is_win
+                  else tr("LOSS STREAK: {count}", count=number(self._streak_val)))
+        label = f"{icon}  {streak}"
         sw       = W - x - 18
         sr       = QRectF(x, y, sw, 26)
 
@@ -522,7 +526,7 @@ class Overlay(QWidget):
         p.setBrush(QBrush(mg))
         p.drawRoundedRect(mr, 7, 7)
 
-        # Accent doré gauche
+        # Left Golden Accent
         p.setBrush(QBrush(QColor(C_GOLD)))
         p.drawRoundedRect(QRectF(x, y, 3, 42), 1.5, 1.5)
 
@@ -533,7 +537,7 @@ class Overlay(QWidget):
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    "MMR")
 
-        mmr_str = str(self._mmr) if self._mmr is not None else "---"
+        mmr_str = number(self._mmr) if self._mmr is not None else "---"
 
         if self._mmr_mode in ("both", "mmr"):
             font_mmr = QFont("Consolas", 16, QFont.Weight.Bold)
@@ -561,7 +565,7 @@ class Overlay(QWidget):
                            ds)
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 7 — Barre W/L bas de page
+    #  Layer 7 — W/L Bar
     # ──────────────────────────────────────────────────────────────
     def _draw_bottom_bar(self, p, W, H):
         p.save()
@@ -571,7 +575,7 @@ class Overlay(QWidget):
         bw = W - 28
         r  = 2.5
 
-        # Fond
+        # Background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor("#1A1E2A")))
         p.drawRoundedRect(QRectF(bx, by, bw, bh), r, r)
@@ -584,7 +588,7 @@ class Overlay(QWidget):
             p.setBrush(QBrush(win_g))
             p.drawRoundedRect(QRectF(bx, by, fw, bh), r, r)
 
-            # Reflet haut
+            # High reflection
             shine = QLinearGradient(0, by, 0, by + bh)
             shine.setColorAt(0.0, QColor(255, 255, 255, 65))
             shine.setColorAt(0.6, QColor(255, 255, 255, 0))
@@ -606,7 +610,7 @@ class Overlay(QWidget):
         p.restore()
 
     # ──────────────────────────────────────────────────────────────
-    #  Couche 8 — Reflet glassmorphism haut
+    #  Layer 8 — Glassmorphic reflection high
     # ──────────────────────────────────────────────────────────────
     def _draw_glass_sheen(self, p, W, H):
         p.save()

@@ -1,4 +1,5 @@
 """services/mmr.py — MMRService : tracker.gg + fallback RLAPI (singleton RLAPI)."""
+from i18n import message, tr
 import os, time, json, threading, urllib.parse, urllib.request, urllib.error
 from copy import deepcopy
 from config import BASE_DIR, SSL_CTX, PLAYLIST_NAMES, PLAYLIST_ID_TO_KEY, RANKS, TRACKER_HEADERS, PLATFORM_SLUGS
@@ -20,6 +21,7 @@ class MMRService:
     def __init__(self, config, signals: AppSignals):
         self.config            = config
         self.signals           = signals
+        self.last_error = None
         self.selected_playlist = "3v3"
         self.all_mmr = {
             k: {"mmr": None, "mmr_start": None, "mmr_change": 0,
@@ -27,8 +29,8 @@ class MMRService:
             for k in PLAYLIST_NAMES
         }
         self._load_cache()
-        # Compte reconnu lors d'une session précédente : évite d'attendre une
-        # nouvelle détection en jeu pour afficher le MMR au démarrage.
+        # Recognised account in a previous session: avoids waiting
+        # for a new detection in play to display the MMR on startup.
         self.detected_primary_id = self.config.get("last_detected_primary_id") or None
         self._last_player_name = self.config.get("last_detected_name", "") or ""
         self._last_player_primary_id = self.config.get("last_detected_primary_id", "") or ""
@@ -36,8 +38,12 @@ class MMRService:
         self._peak_fetch_lock = threading.Lock()
         self._peak_refresh_timer = None
         self._first_peak_fetch_done = False
-        # Connexion au signal de détection avec ID
+        # Connection to the detection signal with ID
         self.signals.player_detected_with_id.connect(self._on_player_detected)
+
+    def _emit_error(self, text):
+        self.last_error = text
+        self.signals.mmr_error.emit(str(text))
 
     def _on_player_detected(self, name, team, primary_id):
         self.detected_primary_id = primary_id
@@ -45,13 +51,13 @@ class MMRService:
             self._last_player_name = name
         if primary_id:
             self._last_player_primary_id = primary_id
-        self.signals.log_event.emit(f"[MMR] ID détecté en jeu: {primary_id}")
+        self.signals.log_event.emit(tr('[MMR] In-game ID detected: {id}', id=primary_id))
         self._remember_account(name, primary_id)
 
     def _remember_account(self, name, primary_id):
-        """Retient le compte reconnu pour les prochains lancements.
+        """Retains the recognized account for upcoming launches.
 
-        N'écrit que si la valeur change : ce signal est émis à chaque partie."""
+        Writes only if the value changes: this signal is issued to each party."""
         changed = False
         if name and self.config.get("last_detected_name") != name:
             self.config["last_detected_name"] = name
@@ -61,13 +67,13 @@ class MMRService:
             changed = True
         if changed:
             self.config.save()
-            self.signals.log_event.emit(f"[MMR] Compte mémorisé : {name}")
+            self.signals.log_event.emit(tr('[MMR] Account remembered: {name}', name=name))
 
     def forget_account(self):
-        """Oublie le compte mémorisé (bouton « Changer de compte »).
+        """Forget the stored account (change account button).
 
-        Efface aussi le pseudo saisi à la main et les MMR en cache, sans quoi
-        l'ancien compte resterait affiché jusqu'au prochain match."""
+        Also delete the hand-held nickname and the MMR cached, otherwise
+        the old account would remain on display until the next game."""
         self.config["last_detected_name"] = ""
         self.config["last_detected_primary_id"] = ""
         self.config["username"] = ""
@@ -81,7 +87,7 @@ class MMRService:
                       "rank": "", "tier_id": 0, "div_id": 0, "peak_mmr": None})
         self._save_cache()
         self.signals.mmr_updated.emit()
-        self.signals.log_event.emit("[MMR] Compte oublié — rejoins une partie pour en détecter un nouveau.")
+        self.signals.log_event.emit(tr('[MMR] Account forgotten. Join a match to detect a new one.'))
 
     def _tier_id(self, rank_name: str) -> int:
         try: return self._RANKS.index(rank_name)
@@ -140,7 +146,7 @@ class MMRService:
         if player_primary_id:
             self._last_player_primary_id = player_primary_id
 
-        # Détecter si on a un nom d'utilisateur valide pour récupérer le Peak
+        # Detect if you have a valid username to recover the Peak
         platform = self.config["platform"].lower()
         slug = self._PLATFORM_SLUG.get(platform, "epic")
         username = ""
@@ -157,7 +163,7 @@ class MMRService:
             self._first_peak_fetch_done = True
 
         if preferred != "rlapi":
-            # Cooldown uniquement pour tracker.gg (évite les rate limits)
+            # Cooldown only for tracker.gg (does not miss limits)
             now = time.time()
             if not force:
                 elapsed = now - MMRService._last_tracker_fetch_time
@@ -166,7 +172,7 @@ class MMRService:
                     mins = int(remaining // 60)
                     secs = int(remaining % 60)
                     self.signals.log_event.emit(
-                        f"[MMR] Cooldown tracker.gg — prochain fetch dans {mins}m{secs:02d}s")
+                        tr('[MMR] Next tracker.gg request in {minutes}m {seconds}s.', minutes=mins, seconds=secs))
                     return
             MMRService._last_tracker_fetch_time = now
 
@@ -175,10 +181,10 @@ class MMRService:
                          daemon=True).start()
 
     def _fetch_worker(self, preferred, player_name, player_primary_id, force):
-        # Le verrou est tenu pendant TOUT le fetch (et pas seulement pendant le
-        # lancement du thread) : deux fetchs ne peuvent plus tourner en parallèle.
+        # The lock is held during ALL the fetish (and not only during the
+        # thread launch): two fetishes can no longer run in parallel.
         if not self._fetch_lock.acquire(blocking=False):
-            self.signals.log_event.emit("[MMR] Fetch déjà en cours, ignoré.")
+            self.signals.log_event.emit(tr('[MMR] A request is already in progress.'))
             return
         try:
             fetch_started_at = time.time()
@@ -186,8 +192,8 @@ class MMRService:
                 fetched = self._fetch_with_rlapi(player_name, player_primary_id, force)
             else:
                 fetched = self._fetch_tracker(player_name, player_primary_id)
-            # Seuls les rangs fraîchement récupérés peuvent servir à confirmer
-            # une fin de match : les peaks et l'affichage du cache n'en sont pas.
+            # Only freshly recovered rows can be used to confirm an
+            # end of the match: Peaks and cache display are not.
             if fetched is not None:
                 fetched_primary_id, fetched_playlists = fetched
                 self.signals.own_mmr_fetched.emit({
@@ -200,14 +206,14 @@ class MMRService:
             self._fetch_lock.release()
 
     def _get_rlapi_fetcher(self) -> RLAPIMmrFetcher:
-        """Retourne une instance singleton de RLAPIMmrFetcher."""
+        """Returns a singleton instance of RLAPIMmrFetcher."""
         if not hasattr(self, '_rlapi_fetcher') or self._rlapi_fetcher is None:
             self._rlapi_fetcher = RLAPIMmrFetcher(self.config, self.signals)
         return self._rlapi_fetcher
 
     def fetch_peak_async(self, player_name="", player_primary_id="", force=False):
         if not self._peak_fetch_lock.acquire(blocking=False):
-            self.signals.log_event.emit("[MMR] Peak tracker déjà en cours, ignoré.")
+            self.signals.log_event.emit(tr('[MMR] A peak MMR request is already in progress.'))
             return
 
         def _worker():
@@ -255,7 +261,7 @@ class MMRService:
             try:
                 req = urllib.request.Request(url, headers=TRACKER_HEADERS)
                 self.signals.log_event.emit(
-                    f"[MMR] Peak tracker tentative {attempt}/{self._MAX_RETRIES} — {username} ({slug})…")
+                    tr('[MMR] Peak MMR request {attempt}/{limit} for {name} ({platform})…', attempt=attempt, limit=self._MAX_RETRIES, name=username, platform=slug))
                 try:
                     with urllib.request.urlopen(req, context=SSL_CTX, timeout=10) as resp:
                         raw = resp.read().decode("utf-8")
@@ -264,7 +270,7 @@ class MMRService:
                         raw = resp.read().decode("utf-8")
                 data = json.loads(raw)
                 if not isinstance(data.get("data"), dict):
-                    raise ValueError("tracker.gg : pas de données de profil")
+                    raise ValueError(tr("tracker.gg returned no profile data."))
 
                 updated = False
                 for seg in data["data"].get("segments", []):
@@ -280,19 +286,19 @@ class MMRService:
                 if updated:
                     self._save_cache()
                     self.signals.mmr_updated.emit()
-                    self.signals.log_event.emit("✓ Peak RL tracker mis à jour")
+                    self.signals.log_event.emit(tr('✓ Rocket League Tracker peak updated'))
                 else:
-                    self.signals.log_event.emit("[MMR] Peak tracker : aucun peak trouvé")
+                    self.signals.log_event.emit(tr('[MMR] No peak MMR found.'))
                 self._schedule_peak_refresh()
                 return
             except Exception as e:
                 self.signals.log_event.emit(
-                    f"[MMR] Peak tracker erreur tentative {attempt}: {str(e)[:60]}")
+                    tr('[MMR] Peak MMR request {attempt} failed: {error}', attempt=attempt, error=str(e)[:60]))
                 if attempt < self._MAX_RETRIES:
                     time.sleep(self._RETRY_WAIT * attempt)
                     continue
-                self.signals.mmr_error.emit(
-                    f"Échec peak tracker après {self._MAX_RETRIES} tentatives: {str(e)[:55]}")
+                self._emit_error(message("Peak MMR request failed after {count} attempts: {error}",
+                                         count=self._MAX_RETRIES, error=str(e)[:55]))
                 self._schedule_peak_refresh()
                 return
 
@@ -307,24 +313,24 @@ class MMRService:
             parts = effective_primary_id.split("|")
             if len(parts) >= 2:
                 epic_id = parts[1]
-                self.signals.log_event.emit(f"[RLAPI] Utilisation de l'Epic ID détecté: {epic_id}")
+                self.signals.log_event.emit(tr('[RLAPI] Using the detected Epic ID: {id}', id=epic_id))
         elif effective_primary_id and effective_primary_id.startswith("Steam|"):
-            self.signals.log_event.emit("[RLAPI] PrimaryId Steam détecté, mais RLAPI préfère Epic — fallback tracker")
+            self.signals.log_event.emit(tr('[RLAPI] Steam PrimaryId detected. Trying tracker.gg.'))
             return self._fetch_tracker(player_name, effective_primary_id)
 
         if not epic_id and not username:
-            self.signals.log_event.emit("[RLAPI] Pas d'identifiant utilisateur (pseudo ou ID).")
+            self.signals.log_event.emit(tr('[RLAPI] Username or ID required.'))
             return
 
-        self.signals.log_event.emit("[RLAPI] Tentative de récupération MMR via RLAPI...")
-        fetcher = self._get_rlapi_fetcher()  # singleton réutilisé
+        self.signals.log_event.emit(tr('[RLAPI] Requesting MMR…'))
+        fetcher = self._get_rlapi_fetcher()  # singleton reused
         try:
             if epic_id:
                 data = fetcher.fetch_sync(username, platform, user_id=epic_id)
             else:
                 data = fetcher.fetch_sync(username, platform)
         except Exception as e:
-            self.signals.log_event.emit(f"[RLAPI] Échec: {str(e)[:80]} → fallback vers tracker.gg")
+            self.signals.log_event.emit(tr('[RLAPI] Request failed: {error}. Trying tracker.gg.', error=str(e)[:80]))
             return self._fetch_tracker(player_name, effective_primary_id)
 
         fetched_playlists = {}
@@ -340,15 +346,15 @@ class MMRService:
                 d["div_id"] = values["div_id"]
                 fetched_playlists[playlist_key] = deepcopy(d)
         if not fetched_playlists:
-            self.signals.log_event.emit("[RLAPI] Aucun rang propre récupéré.")
+            self.signals.log_event.emit(tr('[RLAPI] No ranks retrieved for your account.'))
             return
         self._save_cache()
         self.signals.mmr_updated.emit()
-        self.signals.log_event.emit("✓ MMR & Ranks mis à jour (RLAPI officiel)")
+        self.signals.log_event.emit(tr('✓ MMR and ranks updated (official RLAPI)'))
         return effective_primary_id, fetched_playlists
 
     def _fetch_tracker(self, player_name="", player_primary_id=""):
-        """Met à jour les rangs, puis retourne l'ID et les playlists récupérées."""
+        """Update rows, then return ID and retrieved playlists."""
         platform = self.config["platform"].lower()
         slug     = self._PLATFORM_SLUG.get(platform, "epic")
         effective_primary_id = (player_primary_id or self.detected_primary_id
@@ -365,8 +371,8 @@ class MMRService:
             encoded = urllib.parse.quote(username, safe="")
         if not username:
             return
-        # Un pseudo configuré peut viser un autre compte que celui détecté.
-        # N'associer le snapshot à cet ID que si la requête vise bien ce compte.
+        # A configured pseudo may target an account other than the one detected.
+        # Link the snapshot to this ID only if the request is for this account.
         fetched_primary_id = ""
         expected_prefix = {"steam": "Steam|", "epic": "Epic|", "psn": "PS4|",
                            "xbl": "XboxOne|", "switch": "Switch|"}.get(slug, "")
@@ -381,8 +387,7 @@ class MMRService:
             try:
                 req = urllib.request.Request(url, headers=TRACKER_HEADERS)
                 self.signals.log_event.emit(
-                    f"[MMR] Tentative {attempt}/{self._MAX_RETRIES}"
-                    f" — {username} ({slug})…")
+                    tr('[MMR] Request {attempt}/{limit} for {name} ({platform})…', attempt=attempt, limit=self._MAX_RETRIES, name=username, platform=slug))
                 try:
                     with urllib.request.urlopen(req, context=SSL_CTX, timeout=10) as resp:
                         raw = resp.read().decode("utf-8")
@@ -391,7 +396,7 @@ class MMRService:
                         raw = resp.read().decode("utf-8")
                 data = json.loads(raw)
                 if not isinstance(data.get("data"), dict):
-                    raise ValueError("tracker.gg : pas de données de profil")
+                    raise ValueError(tr("tracker.gg returned no profile data."))
                 fetched_playlists = {}
                 for seg in data["data"].get("segments", []):
                     if seg.get("type") != "playlist":
@@ -420,16 +425,16 @@ class MMRService:
                         f"[{pl_key}] {tier_name}{div_txt} — MMR: {mmr}")
                     fetched_playlists[pl_key] = deepcopy(d)
                 if not fetched_playlists:
-                    raise ValueError("Aucune playlist ranked trouvée dans le profil")
+                    raise ValueError(tr("The profile contains no ranked playlists."))
                 self._save_cache()
                 self.signals.mmr_updated.emit()
-                self.signals.log_event.emit("✓ MMR & Ranks mis à jour (tracker.gg)")
+                self.signals.log_event.emit(tr('✓ MMR and ranks updated (tracker.gg)'))
                 return fetched_primary_id, fetched_playlists
             except Exception as e:
                 self.signals.log_event.emit(
-                    f"[MMR] Erreur tentative {attempt}: {str(e)[:60]}")
+                    tr('[MMR] Request {attempt} failed: {error}', attempt=attempt, error=str(e)[:60]))
                 if attempt < self._MAX_RETRIES:
                     time.sleep(self._RETRY_WAIT * attempt)
                 else:
-                    self.signals.mmr_error.emit(
-                        f"Échec après {self._MAX_RETRIES} tentatives: {str(e)[:55]}")
+                    self._emit_error(message("Request failed after {count} attempts: {error}",
+                                             count=self._MAX_RETRIES, error=str(e)[:55]))

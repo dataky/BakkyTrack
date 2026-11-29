@@ -1,50 +1,51 @@
-📁 BakkyTrack test/
+BakkyTrack/
+├── main.py                   # Application entry point
+├── config.py                 # Global configuration, constants, and settings
+├── i18n.py                   # Qt translators, live text bindings, and locale formatting
+├── style.py                  # Qt Fusion themes, colors, fonts, and card styles
+├── signals.py                # PyQt6 signals shared by application services
+├── utils.py                  # Shared helpers, including icon and overlay utilities
+├── gamepad_state.py          # Shared controller reading and input state
+├── overlay_widgets.py        # Desktop overlay host and display logic
+├── README.md                 # Project overview and quick start
 │
-├── 📄 main.py                   # Point d'entrée de l'application (lance BakkyTrack)
-├── 📄 config.py                 # Configuration globale, constantes et gestionnaire de paramètres
-├── 📄 style.py                  # Thème graphique sombre fusion (couleurs, polices, cartes CSS)
-├── 📄 signals.py                # Définitions des signaux PyQt6 pour la communication inter-services
-├── 📄 utils.py                  # Fonctions utilitaires diverses (liens tracker, auto-update GitHub)
-├── 📄 gamepad_state.py          # Gestion de la lecture de l'état de la manette (boutons XInput)
-├── 📄 overlay_widgets.py        # Logique globale d'affichage des overlays du bureau
-├── 📄 README.md                 # Fichier explicatif du projet
+├── services/                 # Background services and business logic
+│   ├── db.py                 # SQLite match history
+│   ├── match.py              # Live match tracking through Rocket League's local StatsAPI
+│   ├── mmr.py                # MMR lookups, including tracker.gg
+│   ├── sound.py              # Audio alerts and game audio control through pygame
+│   ├── obs_ws.py             # OBS scene automation through WebSocket
+│   └── webhook.py            # Automatic Discord match summaries
 │
-├── 📁 services/                 # ⚙️ MOTEURS & LOGIQUE EN ARRIÈRE-PLAN
-│   ├── 📄 db.py                 # Gestionnaire de base de données SQLite (historique)
-│   ├── 📄 match.py              # Suivi en temps réel des matchs (via l'API locale StatsAPI de RL)
-│   ├── 📄 mmr.py                # Interrogateur d'API tracker.gg pour récupérer le MMR
-│   ├── 📄 sound.py              # Gestion des alertes sonores et logiques vocales (pygame)
-│   ├── 📄 obs_ws.py             # Automatisation des scènes OBS via WebSocket
-│   └── 📄 webhook.py            # Envoi automatique de tes bilans de match sur Discord
+├── ui/                       # Qt interface and components
+│   ├── main_window.py        # Main window, coordination, and local overlay HTTP server
+│   ├── tabs.py               # Statistics, overlay configuration, and settings pages
+│   ├── players_overlay.py    # Floating lobby player list (F7)
+│   ├── ingame_overlay.py     # MMR overlay on the native scoreboard (TAB)
+│   ├── ball_speed_overlay.py # Floating live ball speed display
+│   ├── controller_overlay.py # Floating live controller display
+│   ├── graph_tab.py          # MMR history chart
+│   ├── dialogs.py            # Secondary dialogs
+│   └── streamer_bar.py       # Black top bar that hides match notifications
 │
-├── 📁 ui/                       # 🎨 INTERFACES GRAPHIQUE & COMPOSANTS PYQT6
-│   ├── 📄 main_window.py        # Fenêtre principale et aiguillage central de l'app
-│   ├── 📄 tabs.py               # Contenu de tous les onglets du menu principal (Tracker, Sons, Settings...)
-│   ├── 📄 players_overlay.py    # Fenêtre flottante de la liste des joueurs dans le lobby (touche F7)
-│   ├── 📄 ingame_overlay.py     # Fenêtre flottante affichant ton MMR en jeu (touche TAB)
-│   ├── 📄 ball_speed_overlay.py # Fenêtre flottante pour la vitesse de la balle en direct
-│   ├── 📄 controller_overlay.py # Fenêtre flottante pour l'affichage de ta manette en direct
-│   ├── 📄 graph_tab.py          # Onglet de dessin des graphiques d'évolution du MMR
-│   ├── 📄 dialogs.py            # Boîtes de dialogue secondaires (popups d'avertissement)
-│   └── 📄 streamer_bar.py       # Barre noire supérieure pour cacher le popup de match trouvé
+├── overlays/                 # Desktop overlay plugins and browser sources
+│   ├── vivid.py              # Multicolor overlay with five blocks
+│   ├── compact.py            # Condensed minimal overlay
+│   ├── glassmorph.py         # Translucent frosted-glass overlay
+│   ├── hud.py                # Game HUD-style overlay
+│   ├── scoreboard.py         # Horizontal scoreboard-style overlay
+│   ├── sidebar.py            # Tall sidebar overlay
+│   └── Aurora .py            # Animated-background overlay
 │
-├── 📁 overlays/                 # 🖥️ PLUGINS DE STYLES DE L'OVERLAY DE BUREAU
-│   ├── 📄 vivid.py              # Overlay moderne multicolore à 5 blocs distincts
-│   ├── 📄 compact.py            # Overlay minimaliste condensé
-│   ├── 📄 glassmorph.py         # Overlay style verre fumé translucide
-│   ├── 📄 hud.py                # Overlay de type ATH de jeu
-│   ├── 📄 scoreboard.py         # Overlay horizontal style tableau d'affichage
-│   ├── 📄 sidebar.py            # Barre latérale haute
-│   └── 📄 Aurora .py            # Overlay haut de gamme avec arrière-plan animé
+├── themes/                   # SVG overlay designs
+│   ├── dark_minimal.svg
+│   ├── neon.svg
+│   ├── rl_classic.svg
+│   ├── victory.svg
+│   └── defeat.svg
 │
-├── 📁 themes/                   # 🖼️ DESIGNS DES OVERLAYS (SVG)
-│   ├── 📄 dark_minimal.svg
-│   ├── 📄 neon.svg
-│   ├── 📄 rl_classic.svg
-│   ├── 📄 victory.svg
-│   └── 📄 defeat.svg
+├── all rank/                 # Rank icon asset directory
+│   └── [0-22].png             # Rank icons loaded on demand
 │
-├── 📁 all rank/                 # 🛡️ ICÔNES DE TOUS LES RANGS DU JEU (PNG)
-│   └── 📄 [0-22].png            # Icônes de Bronze 1 à SSL (chargées à la volée par les overlays)
-│
-└── 📄 build.bat                 # Script de compilation automatique en .exe autonome
+├── translations/             # Editable TS and compiled QM catalogs
+└── build.bat                 # Windows executable build script

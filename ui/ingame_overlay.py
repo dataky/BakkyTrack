@@ -1,10 +1,11 @@
-"""ui/ingame_overlay.py — InGameMMROverlay (affichage MMR sur le Tab scoreboard RL)."""
+"""MMR overlay for the Rocket League scoreboard opened with Tab."""
 import math
 from PyQt6.QtCore    import Qt, QPointF, QRectF, QTimer
 from PyQt6.QtWidgets import QMainWindow, QWidget, QLabel, QApplication
 from PyQt6.QtGui     import QPainter, QColor, QFont, QPixmap
 from utils import get_rank_pixmap, get_playlist_pixmap, _PLAYLIST_ID_TO_KEY, enforce_topmost
 from config import PLAYLIST_KEY_TO_ID
+from i18n import number, tr
 
 
 class InGameMMROverlay(QMainWindow):
@@ -111,6 +112,11 @@ class InGameMMROverlay(QMainWindow):
         if not pl_stats: return 0, pl_key
         return pl_stats.get("tier_id", 0), pl_key
 
+    def retranslate(self):
+        self._last_rebuild_playlist = None
+        if self.isVisible():
+            self._rebuild()
+
     def _player_html(self, p: dict, mmr_px: int, peak_px: int) -> str:
         pid   = p.get("PrimaryId", "")
         entry = self._stats.get(pid) if pid else None
@@ -127,13 +133,14 @@ class InGameMMROverlay(QMainWindow):
             if pl_stats:
                 mmr  = pl_stats.get("mmr"); peak = pl_stats.get("peak_mmr")
                 if mmr is not None:
-                    html = f'<span style="{mmr_style}">[{mmr}]</span>'
+                    html = f'<span style="{mmr_style}">[{number(mmr)}]</span>'
                     if peak and self._show_peak:
-                        html += f'&nbsp;<span style="{peak_style}">peak[{peak}]</span>'
+                        peak_text = tr("Peak [{mmr}]", mmr=number(peak))
+                        html += f'&nbsp;<span style="{peak_style}">{peak_text}</span>'
                     is_smurf = entry.get("is_smurf", False) if getattr(self, "_smurf_enabled", True) else False
                     if is_smurf:
                         smurf_style = f"font-size:{peak_px}px;font-weight:700;color:#FF5555;font-family:{_font};text-shadow:0 1px 3px rgba(0,0,0,0.8);"
-                        html += f'<br><span style="{smurf_style}">⚠️ Smurf?</span>'
+                        html += f'<br><span style="{smurf_style}">{tr("⚠️ Smurf?")}</span>'
                     return f'<div style="text-align:right;">{html}</div>'
             return f'<div style="text-align:right;"><span style="{mute_style}">[--]</span></div>'
         if status == "loading": return f'<div style="text-align:right;"><span style="{mute_style}">[…]</span></div>'

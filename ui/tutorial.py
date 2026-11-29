@@ -1,8 +1,9 @@
-"""ui/tutorial.py — Page « Tutoriel » : mise en route et rappel des fonctions.
+"""ui/tutorial.py — Tutorial page: starting and recalling functions.
 
-Contenu statique : aucune dépendance aux services, la page reste affichable
-même si Rocket League n'est pas lancé.
+Static content: no dependency on services, the page
+remains visible even if Rocket League is not launched.
 """
+from i18n import bind_text, message
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame
 
@@ -11,61 +12,59 @@ from style import (
     C_CYAN, card, lbl, hsep, R_CTRL,
 )
 
-# (numéro, titre, détail) — l'ordre est celui d'une première installation.
+# (number, title, detail) — the order is that of a first installation.
 _STEPS = [
-    ("1", "Lancer BakkyTrack",
-     "Aucun plugin à installer : Rocket League sait exporter ses statistiques "
-     "nativement. BakkyTrack active cette option pour toi au démarrage, en "
-     "écrivant le fichier TAGame\\Config\\DefaultStatsAPI.ini."),
-    ("2", "Démarrer Rocket League",
-     "Si le jeu tournait déjà pendant la configuration, ferme-le et relance-le : "
-     "il ne lit ce fichier qu'à son démarrage. Le point en haut à droite passe "
-     "alors au vert et affiche « StatsAPI connecté »."),
-    ("3", "Passer en entraînement libre",
-     "Une fois en partie, BakkyTrack reconnaît ton compte tout seul et va "
-     "chercher ton MMR. Rien à saisir : le pseudo dans les Paramètres ne sert "
-     "que si la détection automatique échoue."),
-    ("4", "Jouer",
-     "Victoires, défaites, série et MMR se mettent à jour automatiquement à la "
-     "fin de chaque match. Les boutons + et − servent à corriger à la main si "
-     "un résultat a été mal détecté."),
+    ("1", message("Launch BakkyTrack"),
+     message("Rocket League can export its statistics without a plugin. BakkyTrack "
+             "enables this at startup by writing TAGame\\Config\\DefaultStatsAPI.ini.")),
+    ("2", message("Launch Rocket League"),
+     message("Restart the game if it was running during setup. It reads the "
+             "configuration at startup. The dot in the upper right turns green "
+             "when StatsAPI connects.")),
+    ("3", message("Enter Free Play"),
+     message("Once you are in the game, BakkyTrack detects your account and fetches "
+             "your MMR. Enter your username in Settings if automatic detection fails.")),
+    ("4", message("Play"),
+     message("Wins, losses, streak and MMR update automatically after each match. "
+             "Use the + and − buttons to correct a result.")),
 ]
 
 _FEATURES = [
-    ("🖥", "Overlays de bureau", C_BLUE,
-     "Affiche tes stats par-dessus le jeu. Choisis un format dans "
-     "Overlay & Auto, puis déplace la fenêtre où tu veux."),
-    ("🎮", "Overlay manette", C_GREEN,
-     "Montre les entrées de ta manette en direct — pratique en stream. "
-     "PS5, PS4, Xbox ou mode minimaliste, avec teinte réglable."),
-    ("⌨", "Overlay joueurs (F7)", C_ORG,
-     "Affiche le MMR et le rang de tous les joueurs de la partie. "
-     "Maintiens la touche configurée pour l'afficher en jeu."),
-    ("⚡", "Automatisations", C_GOLD,
-     "Rejouer, aller en freeplay ou envoyer « gg » automatiquement après un "
-     "match. Chaque action a son délai réglable."),
-    ("🎥", "Mode streamer", C_RED,
-     "Masque les informations sensibles et coupe le son de Rocket League "
-     "hors partie. Les overlays restent capturables par OBS."),
-    ("🔗", "OBS & Discord", C_CYAN,
-     "Change de scène OBS entre lobby et match, et envoie le résultat de "
-     "chaque partie sur un webhook Discord."),
+    ("🖥", message("Desktop overlays"), C_BLUE,
+     message("Show your stats over the game. Choose a format in Overlays & Auto, "
+             "then drag the window where you want it.")),
+    ("🎮", message("Controller overlay"), C_GREEN,
+     message("Show live controller inputs on stream. Choose PS5, PS4, Xbox or a "
+             "minimal layout and adjust its color.")),
+    ("⌨", message("Player overlay (F7)"), C_ORG,
+     message("View the MMR and rank of everyone in the match. Hold the configured "
+             "key to show the in-game overlay.")),
+    ("⚡", message("Automation"), C_GOLD,
+     message("Queue again, enter Free Play, or send “gg” automatically after "
+             "a match. Each action has an adjustable delay.")),
+    ("🎥", message("Streamer mode"), C_RED,
+     message("Hide sensitive information and mute Rocket League outside matches. "
+             "OBS can still capture the overlays.")),
+    ("🔗", message("OBS & Discord"), C_CYAN,
+     message("Switch OBS scenes between the lobby and a match, and send each "
+             "match result through a Discord webhook.")),
 ]
 
 _FAQ = [
-    ("Le point reste rouge / « Déconnecté »",
-     "Rocket League doit être lancé. Si c'est le cas, relance le jeu : le "
-     "fichier DefaultStatsAPI.ini n'est lu qu'au démarrage. Vérifie ensuite le "
-     "port dans Stats → Connexion StatsAPI (49123 par défaut)."),
-    ("Mon MMR ne s'affiche pas",
-     "Passe en entraînement libre : c'est là que la détection de compte est la "
-     "plus fiable. Si elle échoue, renseigne ton pseudo dans Paramètres — sur "
-     "Steam, il faut le Steam ID 64 bits, pas le pseudo affiché."),
-    ("Un adversaire affiche [?]",
-     "Son profil est privé ou introuvable sur tracker.gg. BakkyTrack essaie "
-     "alors son serveur, qui ne donne ni le peak ni la détection de smurf."),
-    ("Où sont les journaux ?",
-     "Dans %LOCALAPPDATA%\\BakkyTrack\\logs. Utile à joindre en cas de souci."),
+    (message("The dot is red or says Disconnected"),
+     message("Launch Rocket League, or restart it if it is already running. "
+             "The game reads DefaultStatsAPI.ini at startup. Check the port under "
+             "Statistics → StatsAPI Connection (49123 by default).")),
+    (message("My MMR is missing"),
+     message("Try Free Play, where account detection is most reliable. If it "
+             "fails, enter your username in Settings. For Steam, enter your "
+             "64-bit Steam ID.")),
+    (message("An opponent shows [?]"),
+     message("The profile is private or missing on tracker.gg. BakkyTrack then "
+             "tries its own server, which provides current MMR only.")),
+    (message("Where are the logs?"),
+     message("Find them in %LOCALAPPDATA%\\BakkyTrack\\logs and attach them when "
+             "reporting a problem.")),
 ]
 
 
@@ -85,10 +84,10 @@ def _step_row(num, title, detail):
 
     box = QVBoxLayout()
     box.setSpacing(3)
-    t = QLabel(title)
+    t = bind_text(QLabel(), title)
     t.setStyleSheet(f"color:{C_TEXT};font-size:12px;font-weight:700;"
                     f"background:transparent;")
-    d = QLabel(detail)
+    d = bind_text(QLabel(), detail)
     d.setWordWrap(True)
     d.setStyleSheet(f"color:{C_MUTE};font-size:10px;background:transparent;")
     box.addWidget(t)
@@ -113,10 +112,10 @@ def _feature_row(icon, title, color, detail):
 
     box = QVBoxLayout()
     box.setSpacing(3)
-    t = QLabel(title)
+    t = bind_text(QLabel(), title)
     t.setStyleSheet(f"color:{C_TEXT};font-size:12px;font-weight:700;"
                     f"background:transparent;")
-    d = QLabel(detail)
+    d = bind_text(QLabel(), detail)
     d.setWordWrap(True)
     d.setStyleSheet(f"color:{C_MUTE};font-size:10px;background:transparent;")
     box.addWidget(t)
@@ -126,7 +125,7 @@ def _feature_row(icon, title, color, detail):
 
 
 class TutorialTab(QWidget):
-    """Page d'aide : démarrage, fonctionnalités, questions fréquentes."""
+    """Help page: start, features, frequently asked questions."""
 
     def __init__(self, app_ref=None):
         super().__init__()
@@ -142,18 +141,18 @@ class TutorialTab(QWidget):
         il = QVBoxLayout(intro)
         il.setContentsMargins(16, 14, 16, 14)
         il.setSpacing(4)
-        title = QLabel("Bienvenue sur BakkyTrack")
+        title = bind_text(QLabel(), message('Welcome to BakkyTrack'))
         title.setStyleSheet(f"color:{C_TEXT};font-size:16px;font-weight:800;"
                             f"background:transparent;")
-        sub = QLabel("Suivi de MMR, de sessions et d'adversaires pour Rocket League.")
+        sub = bind_text(QLabel(), message('Track MMR, sessions and opponents in Rocket League.'))
         sub.setWordWrap(True)
         sub.setStyleSheet(f"color:{C_MUTE};font-size:11px;background:transparent;")
         il.addWidget(title)
         il.addWidget(sub)
         root.addWidget(intro)
 
-        # ── Mise en route ────────────────────────────────────────────────
-        root.addWidget(lbl("MISE EN ROUTE", C_BLUE, 9, True))
+        # ── Start-up ────────────────────────────────────────────────
+        root.addWidget(lbl(message('GETTING STARTED'), C_BLUE, 9, True))
         steps = card()
         sl = QVBoxLayout(steps)
         sl.setContentsMargins(16, 10, 16, 12)
@@ -164,8 +163,8 @@ class TutorialTab(QWidget):
             sl.addWidget(_step_row(num, t, d))
         root.addWidget(steps)
 
-        # ── Fonctionnalités ──────────────────────────────────────────────
-        root.addWidget(lbl("FONCTIONNALITÉS", C_BLUE, 9, True))
+        # ── Features ──────────────────────────────────────────────
+        root.addWidget(lbl(message('FEATURES'), C_BLUE, 9, True))
         feats = card()
         fl = QVBoxLayout(feats)
         fl.setContentsMargins(16, 10, 16, 12)
@@ -176,8 +175,8 @@ class TutorialTab(QWidget):
             fl.addWidget(_feature_row(icon, t, color, d))
         root.addWidget(feats)
 
-        # ── Questions fréquentes ─────────────────────────────────────────
-        root.addWidget(lbl("QUESTIONS FRÉQUENTES", C_BLUE, 9, True))
+        # ── Frequently Asked Questions ─────────────────────────────────────────
+        root.addWidget(lbl(message('FREQUENTLY ASKED QUESTIONS'), C_BLUE, 9, True))
         faq = card()
         ql = QVBoxLayout(faq)
         ql.setContentsMargins(16, 10, 16, 12)
@@ -188,11 +187,11 @@ class TutorialTab(QWidget):
             box = QVBoxLayout()
             box.setContentsMargins(0, 6, 0, 6)
             box.setSpacing(3)
-            qq = QLabel(q)
+            qq = bind_text(QLabel(), q)
             qq.setWordWrap(True)
             qq.setStyleSheet(f"color:{C_TEXT};font-size:11px;font-weight:700;"
                              f"background:transparent;")
-            aa = QLabel(a)
+            aa = bind_text(QLabel(), a)
             aa.setWordWrap(True)
             aa.setStyleSheet(f"color:{C_MUTE};font-size:10px;background:transparent;")
             box.addWidget(qq)

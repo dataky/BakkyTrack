@@ -1,12 +1,12 @@
-"""Identification locale de comptes connus dans le match courant.
+"""Local identification of accounts known in the current match.
 
-La Stats API ne fournit ni le titre Developer ni la présence globale.
-La liste doit donc contenir des PrimaryId vérifiés par l'utilisateur.
+The API stats do not provide the Developer title or the overall presence.
+The list must therefore contain primaryIds verified by the user.
 """
 
 
 def account_key(primary_id):
-    """Ignore seulement le suffixe splitscreen du PrimaryId Stats API."""
+    """Ignore only the suffix splitscreen of the PrimaryId Stats API."""
     parts = str(primary_id).strip().split("|")
     if len(parts) < 2 or not parts[0] or not parts[1]:
         return ""
@@ -14,7 +14,7 @@ def account_key(primary_id):
 
 
 def parse_developer_accounts(raw):
-    """Une ligne par compte : Platform|Uid[|0] ; nom facultatif."""
+    """One line per account: Platform."""
     accounts = {}
     for line in str(raw or "").splitlines():
         identifier, _, label = line.partition(";")

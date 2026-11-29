@@ -1,1 +1,1 @@
-"""services — Logique métier (MatchService, MMRService, SoundService)."""
+"""Services — Business logic (MatchService, MMRService, SoundService)."""

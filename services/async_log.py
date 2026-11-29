@@ -85,9 +85,9 @@ class AsyncTeeLogger:
             count, chars = self._dropped_messages, self._dropped_chars
             self._dropped_messages = self._dropped_chars = 0
         if count:
-            return (f"\n[Logger] File pleine ou message trop long : "
-                    f"{count} écriture(s) perdue(s) ou tronquée(s), "
-                    f"{chars} caractère(s).\n")
+            return (f"\n[Logger] Queue full or message too long: "
+                    f"{count} write(s) lost or truncated, "
+                    f"{chars} character(s).\n")
         return ""
 
     def _write_console(self, text):
@@ -112,7 +112,7 @@ class AsyncTeeLogger:
             try:
                 log_file = open(self._log_path, "w", encoding="utf-8")
             except Exception as exc:
-                self._write_console(f"[Logger] Journal indisponible : {exc}\n")
+                self._write_console(f"[Logger] Log file unavailable: {exc}\n")
             last_flush = time.monotonic()
             while True:
                 try:
@@ -126,7 +126,7 @@ class AsyncTeeLogger:
                         try:
                             log_file.write(payload)
                         except Exception as exc:
-                            self._write_console(f"[Logger] Erreur du journal : {exc}\n")
+                            self._write_console(f"[Logger] Log file write error: {exc}\n")
                             try:
                                 log_file.close()
                             except Exception:

@@ -1,7 +1,8 @@
 # overlays/aurora.py
 # Overlay "aurora" — 500×84 — Rectangle horizontal premium
-# Anime : scan line, hex pulsant, barre winrate avec glow
+# Anime: scan line, hex pulsating, winrate bar with glow
 
+from i18n import fitted_font, number, percent, rank_name, tr
 import sys, os, math
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QPointF
 from PyQt6.QtWidgets import QWidget
@@ -53,7 +54,7 @@ LOSS_RED   = "#FF3D57"
 
 
 def _hex(color: str, alpha: int = 255) -> QColor:
-    """Helper : crée un QColor depuis un code hex avec alpha optionnel."""
+    """Helper: Creates an QColor from a hex code with optional alpha."""
     c = QColor(color)
     c.setAlpha(alpha)
     return c
@@ -65,7 +66,7 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(*OVERLAY_SIZE)
 
-        # Données par défaut
+        # Default data
         self._d = {
             "wins": 7, "losses": 3, "total": 10,
             "winrate": 70, "streak_val": 3, "streak_type": "win",
@@ -79,7 +80,7 @@ class Overlay(QWidget):
         self._scan_y     = -20      # scan line Y
         self._pulse      = 0.0      # 0.0 → 1.0 → 0.0 (streak glow)
         self._pulse_dir  = 1
-        self._bar_fill   = 0.0      # croît jusqu'à self._winrate au lancement
+        self._bar_fill   = 0.0      # grows until self._winrate at launch
         self._launched   = False
 
         self._timer = QTimer(self)
@@ -91,7 +92,7 @@ class Overlay(QWidget):
         self._tick += 1
         W, H = OVERLAY_SIZE
 
-        # Scan line (de haut en bas en boucle)
+        # Scan line (top to bottom loop)
         self._scan_y = (self._scan_y + 1.2) % (H + 20)
 
         # Pulse streak
@@ -104,13 +105,13 @@ class Overlay(QWidget):
             self._pulse = 0.0
             self._pulse_dir = 1
 
-        # Barre winrate — animation d'entrée
+        # Winrate bar — input animation
         if self._bar_fill < self._winrate:
             self._bar_fill = min(self._bar_fill + 0.008, self._winrate)
 
         self.update()
 
-    # ── Mise à jour des stats ────────────────────────────────
+    # ── Updating of stats ────────────────────────────────
     def update_stats(self, d: dict, mmr_mode: str = "both"):
         self._d        = d
         self._mmr_mode = mmr_mode
@@ -118,13 +119,13 @@ class Overlay(QWidget):
         losses = d.get("losses", 0)
         total  = wins + losses
         target = (wins / total) if total > 0 else 0.5
-        # Re-trigger bar animation si changement
+        # Re-trigger bar animation if change
         if abs(target - self._winrate) > 0.001:
             self._bar_fill = max(0.0, self._bar_fill - 0.01)
         self._winrate = target
         self.update()
 
-    # ── paintEvent principal ─────────────────────────────────
+    # ── Main paint event ─────────────────────────────────
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -134,7 +135,7 @@ class Overlay(QWidget):
         d = self._d
 
         # ╔══════════════════════════════════════════════╗
-        # ║  1. FOND PRINCIPAL (polygone coins coupés)   ║
+        # ║  1. MAIN BACKGROUND (polygon with cut corners)   ║
         # ╚══════════════════════════════════════════════╝
         CUT = 10
         shape = QPolygonF([
@@ -157,7 +158,7 @@ class Overlay(QWidget):
         p.drawPolygon(shape)
 
         # ╔══════════════════════════════════════════════╗
-        # ║  2. SCAN LINE animée                         ║
+        # ║  2. SCAN LINE animated                         ║
         # ╚══════════════════════════════════════════════╝
         sy = self._scan_y
         scan = QLinearGradient(0, sy - 10, 0, sy + 10)
@@ -169,7 +170,7 @@ class Overlay(QWidget):
         p.drawPolygon(shape)
 
         # ╔══════════════════════════════════════════════╗
-        # ║  3. BORDURE dégradée cyan → orange           ║
+        # ║  3. CYAN-TO-ORANGE GRADIENT BORDER           ║
         # ╚══════════════════════════════════════════════╝
         bord = QLinearGradient(0, 0, W, 0)
         bord.setColorAt(0.00, _hex(C_BLUE, 0))
@@ -182,7 +183,7 @@ class Overlay(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPolygon(shape)
 
-        # Ligne top (plus visible, effet rail)
+        # Top line (more visible, rail effect)
         rail = QLinearGradient(0, 0, W, 0)
         rail.setColorAt(0.00, _hex(NEON_CYAN, 0))
         rail.setColorAt(0.15, _hex(NEON_CYAN, 200))
@@ -193,12 +194,12 @@ class Overlay(QWidget):
         p.drawLine(CUT, 1, W - CUT, 1)
 
         # ╔══════════════════════════════════════════════╗
-        # ║  SECTION GAUCHE — RANG (x: 0 → 130)         ║
+        # ║  SECTION LEFT — ROAD (x: 0 → 130)         ║
         # ╚══════════════════════════════════════════════╝
         LX = 14      # left margin
         SEC1_W = 116
 
-        # Trait accent vertical gauche
+        # Trait vertical accent left
         vline = QLinearGradient(LX, 0, LX, H)
         vline.setColorAt(0.0, _hex(NEON_CYAN, 0))
         vline.setColorAt(0.5, _hex(NEON_CYAN, 200))
@@ -218,7 +219,7 @@ class Overlay(QWidget):
                 HEX_CY + HEX_R * math.sin(angle),
             ))
 
-        # Fond hex
+        # Hex background
         hex_bg = QRadialGradient(HEX_CX, HEX_CY, HEX_R)
         hex_bg.setColorAt(0.0, QColor("#1C2438"))
         hex_bg.setColorAt(1.0, QColor("#0D1018"))
@@ -226,7 +227,7 @@ class Overlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(hex_poly)
 
-        # Couleur bordure hex selon rang
+        # Color border hex according to row
         rank_str  = d.get("rank", "Unranked")
         hex_col   = self._rank_color(rank_str)
 
@@ -253,7 +254,7 @@ class Overlay(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.drawEllipse(QPointF(HEX_CX, HEX_CY), HEX_R + 10, HEX_R + 10)
 
-        # Icône de rang dans l'hexagone (remplace la lettre initiale)
+        # Rank icon in hexagon (replaces initial letter)
         tier_id   = d.get("tier_id", 0)
         rank_icon = _get_rank_pixmap(tier_id, 38)
         if rank_icon:
@@ -274,7 +275,7 @@ class Overlay(QWidget):
                 rank_init,
             )
 
-        # Texte rang + "SESSION"
+        # Text row + "SESSION"
         txt_rx = HEX_CX + HEX_R + 5
         txt_rw = LX + SEC1_W - txt_rx - 2
 
@@ -285,7 +286,7 @@ class Overlay(QWidget):
             QRectF(txt_rx, 8, txt_rw, H // 2 - 4),
             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft
             | Qt.TextFlag.TextWordWrap,
-            rank_str,
+            rank_name(rank_str),
         )
 
         p.setPen(_hex(C_MUTE, 180))
@@ -294,15 +295,15 @@ class Overlay(QWidget):
         p.drawText(
             QRectF(txt_rx, H // 2 + 2, txt_rw, H // 2 - 8),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            "SESSION",
+            tr('SESSION'),
         )
 
-        # ── Séparateur 1 ──────────────────────────────
+        # ── Separator 1 ──────────────────────────────
         DIV1 = LX + SEC1_W + 4
         self._draw_divider(p, DIV1, H)
 
         # ╔══════════════════════════════════════════════╗
-        # ║  SECTION CENTRE — W/L + BARRE               ║
+        # ║  CENTER SECTION — W/L AND BAR               ║
         # ╚══════════════════════════════════════════════╝
         CX     = DIV1 + 12
         SEC2_W = 188
@@ -311,17 +312,18 @@ class Overlay(QWidget):
         losses = d.get("losses", 0)
         wr_pct = d.get("winrate", 50)
 
-        # W (grand, vert)
+        # W (large, green)
         p.setPen(_hex(WIN_GREEN))
         f_big = QFont("Consolas", 20, QFont.Weight.Bold)
-        p.setFont(f_big)
+        wins_text = number(wins)
+        p.setFont(fitted_font(f_big, wins_text, 44))
         p.drawText(
             QRectF(CX, 4, 44, H // 2 + 6),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            str(wins),
+            wins_text,
         )
 
-        # séparateur "/"
+        # separator "/"
         p.setPen(_hex(C_MUTE, 140))
         f_sep = QFont("Consolas", 12)
         p.setFont(f_sep)
@@ -331,26 +333,27 @@ class Overlay(QWidget):
             "/",
         )
 
-        # L (grand, rouge)
+        # L (large, red)
         p.setPen(_hex(LOSS_RED))
-        p.setFont(f_big)
+        losses_text = number(losses)
+        p.setFont(fitted_font(f_big, losses_text, 44))
         p.drawText(
             QRectF(CX + 56, 4, 44, H // 2 + 6),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            str(losses),
+            losses_text,
         )
 
-        # WR % (petit, blanc)
+        # WR % (small, white)
         p.setPen(_hex(C_TEXT, 200))
         f_wr = QFont("Consolas", 8, QFont.Weight.Bold)
         p.setFont(f_wr)
         p.drawText(
             QRectF(CX + 104, 4, 78, H // 2 + 6),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            f"{wr_pct}% WR",
+            tr("WR: {percent}", percent=percent(wr_pct)),
         )
 
-        # ── Barre winrate ──────────────────────────────
+        # ── Win rate bar ──────────────────────────────
         BAR_X = CX
         BAR_Y = H // 2 + 9
         BAR_H = 5
@@ -361,7 +364,7 @@ class Overlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(QRectF(BAR_X, BAR_Y, BAR_W, BAR_H), BAR_H / 2, BAR_H / 2)
 
-        # Fill animé
+        # Animated Fill
         fill = BAR_W * self._bar_fill
         if fill > 1:
             bar_gr = QLinearGradient(BAR_X, 0, BAR_X + BAR_W, 0)
@@ -382,16 +385,16 @@ class Overlay(QWidget):
                 BAR_H * 4, BAR_H * 4,
             )
 
-        # Streak indicator sous la barre
+        # Streak indicator under the bar
         STREAK_Y = BAR_Y + BAR_H + 4
         if streak_val > 0:
             sc      = WIN_GREEN if streak_type == "win" else LOSS_RED
-            sl      = "W" if streak_type == "win" else "L"
+            sl      = tr("W") if streak_type == "win" else tr("L")
             s_alpha = int(180 + 75 * self._pulse)
             p.setPen(_hex(sc, s_alpha))
             f_streak = QFont("Consolas", 7, QFont.Weight.Bold)
             p.setFont(f_streak)
-            streak_text = f"STREAK  {sl}×{streak_val}"
+            streak_text = tr("STREAK {result}×{count}", result=sl, count=number(streak_val))
             p.drawText(
                 QRectF(BAR_X, STREAK_Y, BAR_W, 14),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
@@ -404,15 +407,15 @@ class Overlay(QWidget):
             p.drawText(
                 QRectF(BAR_X, STREAK_Y, BAR_W, 14),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                "no streak",
+                tr('no streak'),
             )
 
-        # ── Séparateur 2 ──────────────────────────────
+        # ── Separator 2 ──────────────────────────────
         DIV2 = CX + SEC2_W + 4
         self._draw_divider(p, DIV2, H)
 
         # ╔══════════════════════════════════════════════╗
-        # ║  SECTION DROITE — MMR                        ║
+        # ║  SECTION RIGHT — MMR                        ║
         # ╚══════════════════════════════════════════════╝
         RX   = DIV2 + 12
         RW   = W - RX - 14
@@ -439,7 +442,7 @@ class Overlay(QWidget):
             "MMR",
         )
 
-        # Valeur MMR principale
+        # Main MMR value
         if mode in ("both", "mmr") and mmr is not None:
             p.setPen(QColor(C_GOLD))
             f_mmr = QFont("Consolas", 18, QFont.Weight.Bold)
@@ -447,7 +450,7 @@ class Overlay(QWidget):
             p.drawText(
                 QRectF(RX, 16, RW, 38),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                str(mmr),
+                number(mmr),
             )
         elif mode == "delta":
             dc  = WIN_GREEN if mmr_change >= 0 else LOSS_RED
@@ -461,7 +464,7 @@ class Overlay(QWidget):
                 dtx,
             )
 
-        # Delta MMR (sous le MMR, en mode "both")
+        # Delta MMR (under the MMR, in "both" mode)
         if mode == "both":
             dc  = WIN_GREEN if mmr_change >= 0 else LOSS_RED
             dtx = f"+{mmr_change}" if mmr_change >= 0 else str(mmr_change)

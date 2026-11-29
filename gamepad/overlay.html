@@ -122,9 +122,9 @@
     const dynamicStyle = document.getElementById('dynamic-color-style');
 
     let currentType = null;
-    // Couleur actuelle (null = couleur d'origine du SVG)
+    // Current color (null uses the original SVG color)
     let currentColorHex = null;
-    // Cache des blob URLs pour ne pas refetcher à chaque poll
+    // Cache blob URLs across polls
     let blobUrlCache = {};
 
     function adjustScale() {
@@ -146,16 +146,16 @@
     }
 
     /**
-     * Charge un SVG via fetch, remplace les couleurs du corps, et retourne une blob URL.
-     * svgPath   : chemin relatif du SVG (ex: "PS5/shell.svg")
-     * colorHex  : couleur hex souhaitée (ex: "#1a8cff"), null = SVG original
-     * bodyFills : tableau des couleurs SVG d'origine à remplacer (couleurs du corps)
+     * Fetch an SVG, replace the body colors, and return a blob URL.
+     * svgPath: relative SVG path, such as "PS5/shell.svg".
+     * colorHex: selected color, such as "#1a8cff". Use null for the original SVG.
+     * bodyFills: the original body colors to replace.
      */
     async function getSvgBlobUrl(svgPath, colorHex, bodyFills, isDark = false) {
       const cacheKey = svgPath + '|' + (colorHex || 'default') + '|' + isDark;
       if (blobUrlCache[cacheKey]) return blobUrlCache[cacheKey];
 
-      // Charger le SVG
+      // Load the SVG
       let svgText;
       try {
         const resp = await fetch(svgPath);
@@ -166,9 +166,9 @@
       }
 
       if (colorHex && bodyFills) {
-        // Remplacer chaque couleur de corps par la couleur choisie
+        // Apply the selected color to each body color
         for (const origColor of bodyFills) {
-          // Remplace dans fill="..." et fill:...;
+          // Replace fill attributes and fill declarations
           const re1 = new RegExp('fill="' + origColor.replace('#', '\\#') + '"', 'gi');
           const re2 = new RegExp('fill:' + origColor.replace('#', '\\#') + ';', 'gi');
           svgText = svgText.replace(re1, 'fill="' + colorHex + '"');
@@ -177,7 +177,7 @@
       }
 
       if (isDark) {
-        // Remplacer les contours noirs par du blanc/gris clair
+        // Replace black outlines with white or light gray
         svgText = svgText.replace(/stroke="#000000"/gi, 'stroke="#e8e8e8"');
         svgText = svgText.replace(/stroke:black/gi, 'stroke:#e8e8e8');
       }
@@ -189,14 +189,14 @@
     }
 
     /**
-     * Applique la couleur de corps de la manette.
-     * colorHex = null → couleur d'origine
-     * colorHex = "#rrggbb" → couleur personnalisée
+     * Apply a controller body color.
+     * colorHex = null restores the original color.
+     * colorHex = "#rrggbb" sets a custom color.
      */
     async function setControllerColor(colorHex) {
       if (colorHex === currentColorHex) return;
 
-      // Révoquer les anciens blob URLs pour libérer la mémoire
+      // Revoke old blob URLs to release memory
       for (const key in blobUrlCache) {
         URL.revokeObjectURL(blobUrlCache[key]);
       }
@@ -204,7 +204,7 @@
       currentColorHex = colorHex;
 
       if (!colorHex) {
-        // Remettre les CSS d'origine
+        // Restore the original styles
         dynamicStyle.textContent = '';
         return;
       }
@@ -219,7 +219,7 @@
     }
 
     async function applyPS5Color(colorHex) {
-      // Déterminer si la couleur choisie est sombre (luminance)
+      // Use luminance to check whether the color is dark
       let isDark = false;
       if (colorHex && colorHex.startsWith('#')) {
         const r = parseInt(colorHex.slice(1, 3), 16);
@@ -231,7 +231,7 @@
         }
       }
 
-      // Couleurs d'origine du corps PS5 (coque blanche/gris clair)
+      // Original PS5 body colors (white and light gray shell)
       const ps5BodyFills = ['#f9f9f9'];
       const url = await getSvgBlobUrl('PS5/shell.svg', colorHex, ps5BodyFills, isDark);
       if (!url) return;
@@ -259,7 +259,7 @@
     }
 
     async function applyXboxColor(colorHex) {
-      // Couleurs d'origine du corps Xbox (noir/très sombre)
+      // Original Xbox body colors (black and very dark shades)
       const xboxBodyFills = ['#050505', '#0D0808', '#141414', '#0D0D0D', '#0A0A0A'];
       const url = await getSvgBlobUrl('xbox/base.svg', colorHex, xboxBodyFills, false);
       if (!url) return;
@@ -272,9 +272,9 @@
     }
 
     async function applyPS4Color(colorHex) {
-      // Pour la PS4 (svGz), on remplace les teintes sombres du corps principal.
-      // On exclut le D-pad, les joysticks, ET le pavé tactile (080808, 121212, 1A1A1A)
-      // On INCLUT le corps principal et les renfoncements (0D0E13, 13161F, 10111A, etc.)
+      // Replace dark shades on the main PS4 body in the SVGZ assets.
+      // Keep the D-pad, sticks, and touchpad colors (080808, 121212, 1A1A1A)
+      // Recolor the main body and recessed areas (0D0E13, 13161F, 10111A, etc.)
       const ps4BodyFills = ['#0D0E13', '#0B0B0F', '#050505', '#13161F', '#10111A'];
       let url = await getSvgBlobUrl('ps4/base.svgz', colorHex, ps4BodyFills, false);
       if (url) {
@@ -308,7 +308,7 @@
         controller.classList.add('xbox');
       }
 
-      // Réappliquer la couleur au nouveau type si une couleur est définie
+      // Reapply the selected color when switching controller type
       const savedColor = currentColorHex;
       currentColorHex = null; // force re-apply
       blobUrlCache = {};

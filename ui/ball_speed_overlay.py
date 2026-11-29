@@ -1,25 +1,26 @@
-"""ui/ball_speed_overlay.py — Overlay vitesse balle always-on-top, style screenshot.
+"""ui/ball_speed_overlay.py — Overlay speed always-on-top ball, screenshot style.
 
-Rendu 100 % via QPainter : on ne dépend plus de QLabel ni de
-QGraphicsDropShadowEffect. C'est ce dernier qui empêchait setFont()
-d'avoir un effet visuel (pixmap en cache non invalidé → texte figé à
-la taille initiale, seule la fenêtre se redimensionnait).
+100% output via QPainter: we no longer depend on QLabel or
+QGraphicsDropShadowEffect. The latter prevented setFont()
+to have a visual effect (pixmap in cache not invalidated → text
+fixed to the initial size, only the window was resized).
 """
 import time
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QWidget, QApplication
 from PyQt6.QtGui     import QFont, QFontMetrics, QColor, QPainter, QPixmap
+from i18n import number, refresh_on_language_change
 
 # ── Constantes visuelles ─────────────────────────────────────────────────
-_COL_MAIN   = QColor(255, 255, 255)      # blanc pur
-_COL_SHADOW = QColor(0, 0, 0, 200)       # ombre noire semi-opaque
-_SHADOW_OFF = 2                          # décalage de l'ombre en px
-_PAD_H      = 10                         # marge horizontale
-_PAD_V      = 4                          # marge verticale
-_GAP        = 8                          # espace entre vitesse et unité
-_REF_TEXT   = "000.000"                  # texte de référence pour la largeur (supporte jusqu'à 3 décimales)
+_COL_MAIN   = QColor(255, 255, 255)      # pure white
+_COL_SHADOW = QColor(0, 0, 0, 200)       # semi-opaque black shadow
+_SHADOW_OFF = 2                          # shadow offset in px
+_PAD_H      = 10                         # horizontal margin
+_PAD_V      = 4                          # vertical margin
+_GAP        = 8                          # space between speed and unit
+_REF_TEXT   = "000.000"                  # Reference text for width (supports up to 3 decimal places)
 
-# Throttle : pas plus de ~15 mises à jour/s pour éviter le lag
+# Throttle: no more than ~15 set to jour/s to avoid lag
 _UPDATE_INTERVAL = 0.065
 
 
@@ -39,12 +40,14 @@ class BallSpeedOverlay(QWidget):
         self._drag_pos    = None
         self._font_size   = int(config.get("ball_overlay_font_size", 28))
         self._speed_text  = "-"
+        self._last_speed = None
         self._decimals    = int(config.get("ball_speed_decimals", 2))
         self._last_update_time = 0.0
         self._cached_pixmap = None
 
-        self._cache_fonts()   # ← construit le cache QFont/QFontMetrics une seule fois
+        self._cache_fonts()   # ← builds the QFont/QFontMetrics cache once
         self._refresh_size()
+        refresh_on_language_change(self, "speed", self._refresh_speed)
 
         signals.ball_speed_updated.connect(self._on_speed)
         pos = config.get("pos_ball_overlay")
@@ -59,7 +62,7 @@ class BallSpeedOverlay(QWidget):
 
     # ── Polices ──────────────────────────────────────────────────────────
     def _cache_fonts(self):
-        """Construit et met en cache les polices + métriques. Appelé à la construction et sur changement de taille."""
+        """Built and caches + metric fonts. Called for construction and size change."""
         fs = self._font_size
         fu = max(8, fs * 80 // 100)
 
@@ -75,12 +78,12 @@ class BallSpeedOverlay(QWidget):
         self._fm_u = QFontMetrics(self._f_unit)
 
     def _make_fonts(self):
-        """Compatibilité avec _refresh_size — retourne les polices depuis le cache."""
+        """Compatibility with _refresh_size — Returns fonts from cache."""
         return self._f_speed, self._f_unit
 
-    # ── Taille de la fenêtre ──────────────────────────────────────────────
+    # ── Window size ──────────────────────────────────────────────
     def _refresh_size(self):
-        """Calcule et applique la taille de la fenêtre d'après la police courante."""
+        """Calculates and applies the window size according to the current font."""
         f_speed, f_unit = self._make_fonts()
         fm_s = QFontMetrics(f_speed)
         fm_u = QFontMetrics(f_unit)
@@ -97,18 +100,19 @@ class BallSpeedOverlay(QWidget):
 
     # ── API publique ──────────────────────────────────────────────────────
     def set_font_size(self, size: int):
-        """Appelé par le slider dans OverlayTab → change immédiatement la taille du texte."""
+        """Called by the slider in OverlayTab → immediately changes the text size."""
         self._font_size = size
         self.config["ball_overlay_font_size"] = size
-        self._cache_fonts()   # ← recrée le cache avant _refresh_size
+        self._cache_fonts()   # ← recreates the cache before _refresh_size
         self._refresh_size()
         self.update()
 
     def set_decimals(self, decimals: int):
-        """Change le nombre de décimales (appelé depuis l'onglet)."""
+        """Change the number of decimal places (called from the tab)."""
         self._decimals = decimals
+        self._refresh_speed()
 
-    # ── Rendu ─────────────────────────────────────────────────────────────
+    # ── Rendering ─────────────────────────────────────────────────────────────
     def paintEvent(self, _):
         if self._cached_pixmap is None:
             self._update_pixmap_cache()
@@ -122,7 +126,7 @@ class BallSpeedOverlay(QWidget):
         pixmap = QPixmap(self.size())
         pixmap.fill(Qt.GlobalColor.transparent)
         
-        # Utilise les polices + métriques mises en cache (pas de réallocation)
+        # Use cached + metric fonts (no reallocation)
         fm_s = self._fm_s
         fm_u = self._fm_u
 
@@ -136,14 +140,14 @@ class BallSpeedOverlay(QWidget):
         x_speed = _PAD_H
         x_unit  = _PAD_H + fm_s.horizontalAdvance(_REF_TEXT) + _GAP
 
-        # Vitesse (ombre + texte)
+        # Speed (shadow + text)
         p.setFont(self._f_speed)
         p.setPen(_COL_SHADOW)
         p.drawText(x_speed + _SHADOW_OFF, baseline_speed + _SHADOW_OFF, self._speed_text)
         p.setPen(_COL_MAIN)
         p.drawText(x_speed, baseline_speed, self._speed_text)
 
-        # Unité (ombre + texte)
+        # Unit (shade + text)
         p.setFont(self._f_unit)
         p.setPen(_COL_SHADOW)
         p.drawText(x_unit + _SHADOW_OFF, baseline_unit + _SHADOW_OFF, "km/h")
@@ -153,18 +157,24 @@ class BallSpeedOverlay(QWidget):
         p.end()
         self._cached_pixmap = pixmap
 
-    # ── Signal vitesse (throttlé ~15 fps max pour éviter le lag) ──────────
+    # ── Speed signal (throttled ~15 fps max to avoid lag) ──────────
     def _on_speed(self, kmh: float):
-        # Pas de travail Qt si l'overlay est caché
+        # No Qt work if overlay is hidden
         if not self.isVisible():
             return
         now = time.time()
         if now - self._last_update_time < _UPDATE_INTERVAL:
             return
         self._last_update_time = now
-        new_text = f"{kmh:.{self._decimals}f}"
+        self._last_speed = kmh
+        self._refresh_speed()
+
+    def _refresh_speed(self):
+        if self._last_speed is None:
+            return
+        new_text = number(self._last_speed, self._decimals)
         if new_text == self._speed_text:
-            return  # valeur inchangée — pas de repaint inutile
+            return  # value unchanged — no unnecessary repairs
         self._speed_text = new_text
         self._cached_pixmap = None
         self.update()

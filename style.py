@@ -1,12 +1,13 @@
 """Palette et composants de l'interface BakkyTrack.
 
-Surfaces douces, cartes arrondies et accent bleu inspirés des principes de
-lisibilité et de retenue des interfaces HarmonyOS. Les couleurs des équipes
+Soft surfaces, rounded maps and blue accent inspired by the principles of
+legibility and restraint of HarmonyOS interfaces. The colors of the teams
 Rocket League restent distinctes de l'accent de navigation.
 """
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout
 from PyQt6.QtGui     import QCursor, QFont, QLinearGradient, QColor
+from i18n import bind_text
 
 # ── Palettes ─────────────────────────────────────────────────────────────
 _ACCENTS = {
@@ -36,7 +37,7 @@ THEMES = {
 
 
 def _read_theme_name() -> str:
-    """Thème enregistré. Lu sans importer config (qui importe style)."""
+    """Registered theme. Read without import config (which matters style)."""
     import os, json
     try:
         path = os.path.join(os.environ.get("LOCALAPPDATA", ""),
@@ -51,8 +52,8 @@ def _read_theme_name() -> str:
 THEME_NAME = _read_theme_name()
 globals().update(THEMES[THEME_NAME])
 
-# Déclarations explicites : évitent les avertissements d'outils statiques et
-# documentent ce que le thème fournit.
+# Explicit statements: avoid static tool
+# warnings and document what the theme provides.
 C_BG: str; C_BG2: str; C_BG3: str; C_TEXT: str; C_MUTE: str
 C_BLUE: str; C_BLUE2: str; C_ORG: str; C_ORG2: str
 C_GREEN: str; C_GREEN2: str; C_GOLD: str; C_RED: str; C_RED2: str
@@ -62,7 +63,7 @@ C_GLASS: str; C_GLASS_HOVER: str; C_BG3_HOVER: str; C_ORG_HOVER: str
 R_CARD = "16px"
 R_CTRL = "9px"
 
-# ── « Dégradés » — conservés pour compatibilité, désormais en aplat ───────
+# ── "Degraded" — retained for compatibility, now flat ───────
 GRADIENT_BLUE  = C_BLUE
 GRADIENT_ORG   = C_ORG
 GRADIENT_GREEN = C_GREEN
@@ -127,7 +128,7 @@ QMenu::separator {{ height:1px; background:{C_GLASS}; margin:4px 8px; }}
 
 
 def card(parent=None, bg=C_BG2, border=False, glow=False):
-    """Carte de contenu avec contraste doux et bordure discrète."""
+    """Content card with soft contrast and discreet border."""
     f = QFrame(parent)
     f.setObjectName(f"BakkyCard{id(f)}")
     extras = ""
@@ -143,8 +144,8 @@ def card(parent=None, bg=C_BG2, border=False, glow=False):
 
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
-    """Label moderne avec meilleur rendu typographique."""
-    w = QLabel(text, parent)
+    """Modern label with better typographical rendering."""
+    w = bind_text(QLabel(parent), text)
     weight = "700" if bold else "500"
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{weight};"
                     f"background:transparent;")
@@ -152,11 +153,11 @@ def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
 
 
 def shade(color: str, factor: float) -> str:
-    """Éclaircit (factor > 1) ou assombrit (factor < 1) une couleur #rrggbb.
+    """Lightening (factor > 1) or darkening (factor < 1) a color #rrggbb.
 
-    Remplace l'ancienne concaténation d'alpha (« #rrggbb » + « dd ») : Qt lit
-    une couleur à 8 chiffres comme #AARRGGBB, ce qui décalait les composantes
-    et donnait une teinte imprévisible."""
+    Replaces the old alpha concatenation ("#rrggbb" + "dd"):
+    Qt reads an 8-digit color like #AARRGGBB, which shifted
+    the components and gave an unpredictable hue."""
     if not isinstance(color, str) or not color.startswith("#") or len(color) != 7:
         return color
     try:
@@ -168,8 +169,8 @@ def shade(color: str, factor: float) -> str:
 
 
 def btn(text, bg=C_BG3, fg=C_TEXT, size=10, bold=True, parent=None):
-    """Bouton plat : l'état survolé éclaircit le fond, sans bordure ni halo."""
-    w = QPushButton(text, parent)
+    """Flat button: the state overshadows the bottom, without border or halo."""
+    w = bind_text(QPushButton(parent), text)
     w.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
     weight = "700" if bold else "500"
     w.setStyleSheet(f"""
@@ -183,7 +184,7 @@ def btn(text, bg=C_BG3, fg=C_TEXT, size=10, bold=True, parent=None):
 
 
 def hsep(parent=None, color=None):
-    """Séparateur horizontal subtil."""
+    """Subtle horizontal splitter."""
     s = QFrame(parent)
     s.setFrameShape(QFrame.Shape.HLine)
     s.setFixedHeight(1)
@@ -192,14 +193,14 @@ def hsep(parent=None, color=None):
 
 
 def stat_block(label, value, color=C_TEXT, size_label=8, size_value=24):
-    """Bloc statistique : label + grande valeur, centré."""
+    """Statistical block: label + high value, centered."""
     w = QFrame()
     w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     w.setStyleSheet("background:transparent;")
     v = QVBoxLayout(w)
     v.setContentsMargins(0, 0, 0, 0)
     v.setSpacing(1)
-    l = QLabel(label.upper())
+    l = bind_text(QLabel(), label, uppercase=True)
     l.setAlignment(Qt.AlignmentFlag.AlignCenter)
     l.setStyleSheet(f"color:{C_MUTE};font-size:{size_label}px;font-weight:600;"
                     f"letter-spacing:2px;background:transparent;")
@@ -214,7 +215,7 @@ def stat_block(label, value, color=C_TEXT, size_label=8, size_value=24):
 
 def stat_tile(icon, label, value, color=C_GREEN, parent=None, icon_size=20,
               value_size=17, tile_size=56):
-    """Tuile de statistique avec pictogramme et valeur lisible."""
+    """Statistical tile with pictogram and readable value."""
     f = QFrame(parent)
     f.setObjectName(f"StatTile{id(f)}")
     f.setStyleSheet(
@@ -235,7 +236,7 @@ def stat_tile(icon, label, value, color=C_GREEN, parent=None, icon_size=20,
     box = QVBoxLayout()
     box.setContentsMargins(0, 0, 0, 0)
     box.setSpacing(1)
-    lab = QLabel(str(label).upper())
+    lab = bind_text(QLabel(), label, uppercase=True)
     lab.setStyleSheet(f"color:{C_MUTE};font-size:9px;font-weight:600;"
                       f"letter-spacing:1.2px;background:transparent;")
     val = QLabel(str(value))
@@ -246,7 +247,7 @@ def stat_tile(icon, label, value, color=C_GREEN, parent=None, icon_size=20,
     h.addLayout(box)
     h.addStretch()
 
-    # Conservés pour permettre une mise à jour ultérieure des valeurs
+    # Reserved to allow for further updating of values
     f.value_label = val
     f.label_label = lab
     f.icon_label = badge
@@ -254,7 +255,7 @@ def stat_tile(icon, label, value, color=C_GREEN, parent=None, icon_size=20,
 
 
 def gradient_btn(text, gradient="blue", size=10, parent=None):
-    """Bouton d'accentuation. Les « dégradés » sont désormais des aplats."""
+    """Button of accentuation. The "graded" are now flat."""
     grad_map = {
         "blue": GRADIENT_BLUE,
         "orange": GRADIENT_ORG,
@@ -265,13 +266,13 @@ def gradient_btn(text, gradient="blue", size=10, parent=None):
         "dark": GRADIENT_DARK,
     }
     bg = grad_map.get(gradient, GRADIENT_BLUE)
-    # Texte noir sur les aplats clairs : bien plus lisible que du blanc.
+    # Black text on clear flats: much more legible than white.
     fg = "#000000" if gradient in ("gold", "green", "orange") else C_TEXT
     return btn(text, bg=bg, fg=fg, size=size, parent=parent)
 
 
 def glass_card(parent=None):
-    """Carte légèrement éclaircie, utilisée en survol ou en surcouche."""
+    """Lightly thinned map, used in overflight or overlay."""
     f = QFrame(parent)
     f.setObjectName(f"GlassCard{id(f)}")
     f.setStyleSheet(f"""

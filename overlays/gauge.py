@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, number, tr, win_loss
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -43,7 +44,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -57,7 +58,7 @@ class _GaugeCard(QWidget):
     """Overlay arc de cercle — winrate en gauge, MMR au centre. 200×200."""
 
     ARC_WIDTH = 14
-    ARC_R     = 72    # rayon de l'arc
+    ARC_R     = 72    # arc radius
 
     def __init__(self):
         super().__init__()
@@ -68,13 +69,13 @@ class _GaugeCard(QWidget):
         self._build()
 
     def _build(self):
-        # Labels superposés au centre via layout absolu
+        # Label superimposed in the centre via absolute layout
         self._lbl_mmr   = QLabel("--",  self)
         self._lbl_delta = QLabel("",    self)
         self._lbl_ws    = QLabel("0W 0L", self)
         self._lbl_stk   = QLabel("",    self)
         
-        # Icône de rang en bas
+        # Icon from bottom
         self._rank_icon = QLabel("", self)
         self._rank_icon.setFixedSize(40, 40)
         self._rank_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -116,7 +117,7 @@ class _GaugeCard(QWidget):
         w, h = self.width(), self.height()
         cx, cy = w // 2, h // 2 - 4
 
-        # Fond circulaire
+        # Circular background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(12, 14, 22, 220)))
         p.drawEllipse(QRectF(cx - 96, cy - 96, 192, 192))
@@ -125,16 +126,16 @@ class _GaugeCard(QWidget):
         lw = self.ARC_WIDTH
         rect = QRectF(cx - r, cy - r, r * 2, r * 2)
 
-        # Arc de fond (gris)
+        # Background (grey)
         pen_bg = QPen(QColor(40, 45, 60))
         pen_bg.setWidth(lw)
         pen_bg.setCapStyle(Qt.PenCapStyle.RoundCap)
         p.setPen(pen_bg)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        # Arc de 225° à -45° (bas gauche → bas droite, sens anti-horaire)
+        # Arc from 225° to -45° (left bottom → right bottom, anti-clockwise)
         p.drawArc(rect, 225 * 16, -270 * 16)
 
-        # Arc winrate vert
+        # Arc winrate green
         win_span = int(270 * self._winrate)
         if win_span > 0:
             pen_win = QPen()
@@ -147,7 +148,7 @@ class _GaugeCard(QWidget):
             p.setPen(pen_win)
             p.drawArc(rect, 225 * 16, -win_span * 16)
 
-        # Arc défaite rouge
+        # Arc defeat red
         loss_span = 270 - win_span
         if loss_span > 0:
             pen_loss = QPen()
@@ -161,14 +162,14 @@ class _GaugeCard(QWidget):
             start_angle = (225 - win_span) * 16
             p.drawArc(rect, start_angle, -loss_span * 16)
 
-        # Bordure externe douce
+        # Soft outer border
         pen_border = QPen(QColor(40, 50, 80, 100))
         pen_border.setWidth(1)
         p.setPen(pen_border)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(QRectF(cx - 96, cy - 96, 192, 192))
 
-        # Halo intérieur
+        # Interior Halo
         halo = QRadialGradient(cx, cy, 58)
         halo.setColorAt(0.0, QColor(0, 207, 255, 18))
         halo.setColorAt(1.0, QColor(0, 0, 0, 0))
@@ -189,14 +190,14 @@ class _GaugeCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
         
-        # Icône de rang
+        # Icon of rank
         pm = _get_rank_pixmap(d.get("tier_id", 0), 40)
         if pm:
             self._rank_icon.setPixmap(pm)
         else:
             self._rank_icon.clear()
 
-        self._lbl_mmr.setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._lbl_mmr.setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -205,10 +206,11 @@ class _GaugeCard(QWidget):
                 f"color:{clr};font-size:13px;font-weight:700;background:transparent;")
         else:
             self._lbl_delta.setText("")
-        self._lbl_ws.setText(f"{wins}W  {losses}L")
+        self._lbl_ws.setText(win_loss(wins, losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
-            self._lbl_stk.setText(f"{'+'if st=='win'else'-'}{sv} STK")
+            signed = ("+" if st == "win" else "−") + number(sv)
+            self._lbl_stk.setText(tr("{count} STK", count=signed))
             self._lbl_stk.setStyleSheet(
                 f"color:{clr};font-size:12px;font-weight:700;background:transparent;")
         else:

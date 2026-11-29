@@ -130,7 +130,7 @@ class ResultTrackerTests(unittest.TestCase):
         self.assertEqual((report["result"], report["my_team"], report["my_score"], report["opp_score"]),
                          ("win", 0, 5, 2))
         self.assertEqual(report["players"][0]["Name"], "Me")
-        # Le résultat déjà compté au départ n'est pas recompté par la fin tardive.
+        # The result already counted at the beginning is not counted at the late end.
         self.assertIsNone(self.finish(1))
 
     def test_late_old_end_cannot_borrow_new_team_or_score(self):

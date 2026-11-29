@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -70,7 +71,7 @@ class _GlassCard(QWidget):
 
 
 class _BannerClassicCard(_GlassCard):
-    """Bannière horizontale classic (420×62) — 5 blocs : MMR (+rank) + DELTA + WINS + LOSSES + STREAK."""
+    """Classic horizontal belt (420×62) — 5 blocks: MMR (+rank) + DELTA + WINS + LOSSES + STREAK."""
     def __init__(self):
         super().__init__()
         self.setFixedSize(420, 62)
@@ -83,10 +84,10 @@ class _BannerClassicCard(_GlassCard):
             w = QWidget(); w.setStyleSheet("background:transparent;")
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(1)
 
-            l = QLabel(lbl_txt); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            l = bind_text(QLabel(), lbl_txt); l.setAlignment(Qt.AlignmentFlag.AlignCenter)
             l.setStyleSheet(f"color:{C_MUTE};font-size:8px;letter-spacing:1px;background:transparent;")
 
-            # Conteneur valeur avec icône rang optionnel
+            # Value container with optional rank icon
             val_cont = QWidget(); val_cont.setStyleSheet("background:transparent;")
             val_h = QHBoxLayout(val_cont)
             val_h.setContentsMargins(0, 0, 0, 0); val_h.setSpacing(5)
@@ -114,13 +115,13 @@ class _BannerClassicCard(_GlassCard):
 
         lay.addWidget(block("mmr",    "MMR",    C_GOLD,  with_rank=True))
         lay.addWidget(vsep())
-        lay.addWidget(block("delta",  "DELTA",  C_GREEN))
+        lay.addWidget(block("delta",  message('DELTA'),  C_GREEN))
         lay.addWidget(vsep())
-        lay.addWidget(block("wins",   "WINS",   C_BLUE))
+        lay.addWidget(block("wins",   message('WINS'),   C_BLUE))
         lay.addWidget(vsep())
-        lay.addWidget(block("losses", "LOSSES", C_ORG))
+        lay.addWidget(block("losses", message('LOSSES'), C_ORG))
         lay.addWidget(vsep())
-        lay.addWidget(block("stk",    "STREAK", C_GREEN))
+        lay.addWidget(block("stk",    message('STREAK'), C_GREEN))
 
     def update_stats(self, d, mmr_mode="both"):
         mmr = d.get("mmr")
@@ -134,7 +135,7 @@ class _BannerClassicCard(_GlassCard):
         else:
             self._rank_icon.clear()
 
-        self._vals["mmr"].setText("" if mmr_mode == "delta" else (str(mmr) if mmr else "--"))
+        self._vals["mmr"].setText("" if mmr_mode == "delta" else (number(mmr) if mmr else "--"))
 
         if mmr_mode == "mmr":
             self._vals["delta"].setText("")
@@ -147,8 +148,8 @@ class _BannerClassicCard(_GlassCard):
             self._vals["delta"].setText("--")
             self._vals["delta"].setStyleSheet(f"color:{C_MUTE};font-size:15px;font-weight:700;background:transparent;")
 
-        self._vals["wins"].setText(str(d.get("wins", 0)))
-        self._vals["losses"].setText(str(d.get("losses", 0)))
+        self._vals["wins"].setText(number(d.get("wins", 0)))
+        self._vals["losses"].setText(number(d.get("losses", 0)))
         if sv > 0:
             clr = C_GREEN if st == "win" else C_ORG
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")

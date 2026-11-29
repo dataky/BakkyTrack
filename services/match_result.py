@@ -141,8 +141,8 @@ class MatchResultTracker:
                 context.winner = winner
                 context.result_source = "MatchEnded"
         elif event == "MatchDestroyed":
-            # Départ sans gagnant confirmé : le score au moment du départ décide.
-            # Si le jeu a signalé un gagnant sans le nommer, on ne devine pas.
+            # Departure without confirmed winner: the score at the time of departure decides.
+            # If the game reported a winner without naming him, we don't guess.
             if context.winner is None and not context.game.get("bHasWinner"):
                 winner = self._score_winner(context)
                 if winner is not None:

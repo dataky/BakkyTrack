@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import sys
 import time
@@ -18,10 +19,10 @@ class UpdaterService:
         self._download_thread = None
 
     def check_for_updates(self):
-        """Lance la vérification des mises à jour en arrière-plan."""
+        """Launches the background update check."""
         repo = self.config.get("github_repo", "")
         if not repo:
-            self.signals.log_event.emit("[Updater] Aucun dépôt GitHub configuré pour l'auto-update.")
+            self.signals.log_event.emit(tr('[Updater] No GitHub repository configured for updates.'))
             return
 
         self._check_thread = threading.Thread(target=self._check_worker, args=(repo,), daemon=True)
@@ -38,7 +39,7 @@ class UpdaterService:
 
             latest_tag = data.get("tag_name", "").lstrip('v')
             
-            # Comparaison de version simplifiée
+            # Simplified version comparison
             if self._is_newer(latest_tag, self._current_version):
                 assets = data.get("assets", [])
                 setup_asset = None
@@ -49,23 +50,23 @@ class UpdaterService:
                 
                 if setup_asset:
                     download_url = setup_asset.get("browser_download_url")
-                    notes = data.get("body", "Nouvelle version disponible !")
-                    self.signals.log_event.emit(f"[Updater] Nouvelle version {latest_tag} trouvée.")
+                    notes = data.get("body", tr("Update available"))
+                    self.signals.log_event.emit(tr('[Updater] Found version {version}.', version=latest_tag))
                     self.signals.update_available.emit(latest_tag, notes, download_url)
                 else:
-                    self.signals.log_event.emit(f"[Updater] Version {latest_tag} trouvée mais aucun setup dans les assets.")
+                    self.signals.log_event.emit(tr('[Updater] Version {version} has no installer.', version=latest_tag))
             else:
-                self.signals.log_event.emit("[Updater] L'application est à jour.")
+                self.signals.log_event.emit(tr('[Updater] The application is up to date.'))
 
         except Exception as e:
-            self.signals.log_event.emit(f"[Updater] Erreur lors de la vérification : {e}")
+            self.signals.log_event.emit(tr('[Updater] Could not check for updates: {error}', error=e))
 
     def _is_newer(self, latest, current):
-        """Compare deux versions ex: '2.3.0' > '2.2.0'"""
+        """Compare two versions ex: '2.3.0' > '2.2.0'"""
         try:
             l_parts = [int(x) for x in latest.split('.')]
             c_parts = [int(x) for x in current.split('.')]
-            # Pad avec des zéros si les longueurs sont différentes
+            # Pad with zeros if the lengths are different
             length = max(len(l_parts), len(c_parts))
             l_parts += [0] * (length - len(l_parts))
             c_parts += [0] * (length - len(c_parts))
@@ -74,7 +75,7 @@ class UpdaterService:
             return latest != current
 
     def download_update(self, download_url):
-        """Lance le téléchargement de la mise à jour en arrière-plan."""
+        """Launch the download of the update in the background."""
         if self._download_thread and self._download_thread.is_alive():
             return
         
@@ -87,8 +88,8 @@ class UpdaterService:
             req = urllib.request.Request(url, headers=headers)
             ctx = SSL_CTX if SSL_CTX is not None else SSL_CTX_NOVERIFY
             
-            # Déterminer le chemin de destination
-            # On le met dans %LOCALAPPDATA%/BakkyTrack/update/
+            # Determine the destination path
+            # It is placed in %LOCALAPPDATA%/BakkyTrack/update/
             update_dir = os.path.join(os.environ.get('LOCALAPPDATA', BASE_DIR), "BakkyTrack", "update")
             os.makedirs(update_dir, exist_ok=True)
             dest_path = os.path.join(update_dir, "BakkyTrack_setup.exe")
@@ -109,25 +110,25 @@ class UpdaterService:
                             percent = int((downloaded / total_size) * 100)
                             self.signals.update_download_progress.emit(percent)
 
-            self.signals.log_event.emit(f"[Updater] Téléchargement terminé : {dest_path}")
+            self.signals.log_event.emit(tr('[Updater] Download complete: {path}', path=dest_path))
             self.signals.update_downloaded.emit(dest_path)
 
         except Exception as e:
-            self.signals.log_event.emit(f"[Updater] Erreur de téléchargement : {e}")
+            self.signals.log_event.emit(tr('[Updater] Download failed: {error}', error=e))
             self.signals.update_error.emit(str(e))
 
     def apply_update_and_restart(self, new_exe_path):
         """
-        Lance le setup Inno Setup en mode silencieux pour installer la mise a jour,
-        puis quitte l'application. Inno Setup gere seul la fermeture et le relancement.
+        Launches the Inno Setup setup in silent mode to install the update, then
+        exits the application. Inno Setup manages the closure and reboot alone.
         """
         try:
-            self.signals.log_event.emit(f"[Updater] Lancement du setup : {new_exe_path}")
+            self.signals.log_event.emit(tr('[Updater] Starting the installer: {path}', path=new_exe_path))
             
             # --- FIX PYINSTALLER ---
-            # Supprimer les variables d'environnement PyInstaller (_MEIPASS, _MEIPASS2)
-            # Sinon, le setup hérite de ces variables et les transmet au nouveau BakkyTrack.exe,
-            # qui plantera en cherchant python311.dll dans l'ancien dossier temp supprimé.
+            # Remove PyInstaller environment variables (_MEIPASS, _MEIPASS2).
+            # Otherwise, the setup inherits these variables and transmits them to the new BakkyTrack.exe,
+            # which will plant by searching for python311.dll in the old temp folder deleted.
             env = os.environ.copy()
             for k in list(env.keys()):
                 if k.startswith("_MEI"):
@@ -141,10 +142,10 @@ class UpdaterService:
                 creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
             )
 
-            # Quitter l'application pour laisser le setup remplacer les fichiers
+            # Leave the application to let the setup replace the files
             import PyQt6.QtWidgets
             import PyQt6.QtCore
             PyQt6.QtCore.QTimer.singleShot(500, PyQt6.QtWidgets.QApplication.instance().quit)
         except Exception as e:
-            self.signals.log_event.emit(f"[Updater] Erreur lors de l'application de la maj : {e}")
-            self.signals.update_error.emit(f"Erreur d'installation : {e}")
+            self.signals.log_event.emit(tr('[Updater] Could not apply the update: {error}', error=e))
+            self.signals.update_error.emit(tr('Installation failed: {error}', error=e))

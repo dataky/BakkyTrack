@@ -1,8 +1,8 @@
-"""ui/shell.py — Coquille de l'application : barre latérale + bandeau supérieur.
+"""ui/shell.py — Application shell: side bar + upper headband.
 
-Remplace la navigation par onglets. La barre latérale porte la navigation, le
-bandeau affiche en permanence l'état de la connexion et le joueur détecté —
-visible depuis n'importe quelle page, y compris les Paramètres.
+Replaces navigation by tabs. The sidebar carries navigation, the
+banner permanently displays the status of the connection and the
+player detected visible from any page, including Settings.
 """
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QButtonGroup, QSizePolicy,
 )
 from PyQt6.QtGui import QCursor
+from i18n import bind_text, message, refresh_on_language_change
 
 from style import C_BG, C_BG2, C_BG3, C_TEXT, C_MUTE, C_BLUE, C_GREEN, C_RED, R_CTRL
 
@@ -18,12 +19,16 @@ TOPBAR_HEIGHT = 76
 
 
 class NavButton(QPushButton):
-    """Entrée de navigation à sélection douce."""
+    """Soft selection navigation entry."""
 
     def __init__(self, icon: str, text: str, parent=None):
-        # QPushButton interprète '&' comme un raccourci clavier ; le doubler
-        # pour afficher réellement « Overlay & Auto » dans la navigation.
-        super().__init__(f"  {icon}   {text.replace('&', '&&')}", parent)
+        # QPushButton interprets '&' as a keyboard shortcut; double
+        # it to actually display "Overlay & Auto" in navigation.
+        super().__init__(parent)
+        def update_text():
+            self.setText(f"  {icon}   {str(text).replace('&', '&&')}")
+        refresh_on_language_change(self, "navigation", update_text)
+        update_text()
         self.setCheckable(True)
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.setFixedHeight(48)
@@ -43,16 +48,16 @@ class NavButton(QPushButton):
 
 
 class Sidebar(QWidget):
-    """Barre latérale : logo, navigation, pied de page."""
+    """Sidebar: logo, navigation, footer."""
 
     navigated = pyqtSignal(int)
 
     def __init__(self, items, version="", parent=None):
         super().__init__(parent)
         self.setFixedWidth(SIDEBAR_WIDTH)
-        # Sélecteur par identifiant : une règle sans sélecteur posée sur un
-        # widget parent cascade sur ses enfants et rendrait la barre
-        # transparente (on verrait le fond de la fenêtre au travers).
+        # Identifier: a rule without a selector placed on a
+        # parent widget cascades to its children and makes the bar
+        # transparent (we would see the bottom of the window through).
         self.setObjectName("Sidebar")
         self.setStyleSheet(f"#Sidebar {{ background:{C_BG2}; }}")
 
@@ -72,8 +77,8 @@ class Sidebar(QWidget):
         mark.setStyleSheet(
             f"background:{C_BLUE};color:#FFFFFF;font-size:19px;font-weight:900;"
             f"border-radius:13px;")
-        # Couleur portée par le HTML : en texte enrichi, la couleur du
-        # stylesheet ne s'applique pas aux fragments sans balise.
+        # Color worn by HTML: In enriched text, the stylesheet
+        # color does not apply to fragments without a tag.
         name = QLabel(f"<span style='color:{C_TEXT}'>BAKKY</span>"
                       f"<span style='color:{C_BLUE}'>TRACK</span>")
         name.setTextFormat(Qt.TextFormat.RichText)
@@ -122,7 +127,7 @@ class Sidebar(QWidget):
 
 
 class TopBar(QWidget):
-    """Bandeau supérieur : titre de la page, état StatsAPI, joueur détecté."""
+    """Top banner: page title, StatsAPI status, player detected."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -142,7 +147,7 @@ class TopBar(QWidget):
 
         self._dot = QLabel("●")
         self._dot.setStyleSheet(f"color:{C_MUTE};font-size:11px;background:transparent;")
-        self._status = QLabel("Déconnecté")
+        self._status = bind_text(QLabel(), message('Disconnected'))
         self._status.setStyleSheet(f"color:{C_MUTE};font-size:10px;font-weight:600;"
                                    f"background:transparent;")
         h.addWidget(self._dot)
@@ -169,12 +174,12 @@ class TopBar(QWidget):
         h.addWidget(self._avatar)
 
     def set_title(self, text: str):
-        self._title.setText(text)
+        bind_text(self._title, text)
 
-    def set_status(self, state: str, msg: str):
+    def set_status(self, state: str, msg):
         color = {"connected": C_GREEN, "error": C_RED}.get(state, C_MUTE)
         self._dot.setStyleSheet(f"color:{color};font-size:11px;background:transparent;")
-        self._status.setText(msg[:44])
+        bind_text(self._status, msg)
         self._status.setStyleSheet(f"color:{color};font-size:10px;font-weight:600;"
                                    f"background:transparent;")
 

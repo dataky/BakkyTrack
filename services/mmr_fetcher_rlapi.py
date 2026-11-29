@@ -1,7 +1,8 @@
 """
-services/mmr_fetcher_rlapi.py - Récupération MMR via le serveur BakkyTrack Render
-Optimisé : connexion keep-alive, timeout réduit, singleton.
+services/mmr_fetcher_rlapi.py - MMR Recovery via BakkyTrack Render Server
+Optimized: keep-alive connection, reduced timeout, singleton.
 """
+from i18n import tr
 import os
 import sys
 import json
@@ -40,7 +41,7 @@ class ConnectionPool:
         with self._lock:
             while self._connections:
                 conn = self._connections.pop()
-                if conn.sock is not None:   # socket encore ouverte → réutilisable
+                if conn.sock is not None:   # socket still open → reusable
                     return conn
                 try:
                     conn.close()
@@ -61,9 +62,9 @@ class ConnectionPool:
 
 class RLAPIMmrFetcher:
     """
-    Récupère le MMR via le serveur Render.
-    Utilise un pool de connexions persistantes (keep-alive).
-    Pas de cache : chaque appel va chercher les données fraîches.
+    Recovers the MMR via the Render server.
+    Use a pool of persistent connections (keep-alive).
+    No cache: every call will get the fresh data.
     """
     
     def __init__(self, config, signals: AppSignals):
@@ -71,21 +72,21 @@ class RLAPIMmrFetcher:
         self.signals = signals
         self._lock = threading.Lock()
         self._render_url = RENDER_URL
-        self._timeout = 8  # secondes (réduit de 20 → 8)
+        self._timeout = 8  # seconds (reduced by 20 → 8)
         
-        # Pool de connexions persistantes (partagé entre toutes les instances)
+        # Pool of persistent connections (shared between all instances)
         if not hasattr(RLAPIMmrFetcher, '_pool'):
             RLAPIMmrFetcher._pool = ConnectionPool(RENDER_HOST, RENDER_USE_HTTPS)
         self._pool = RLAPIMmrFetcher._pool
 
     def _headers(self, extra: Optional[Dict] = None) -> Dict:
-        """Headers communs, avec X-API-Key si une clé est configurée."""
+        """Common headers, with X-API-Key if a key is configured."""
         headers = {
             "Accept": "application/json",
             "Connection": "keep-alive",
             "User-Agent": "BakkyTrack/1.0",
         }
-        # Une valeur vide dans la config utilisateur retombe sur la clé embarquée
+        # An empty value in the user config falls on the embedded key
         from config import DEFAULT_CONFIG
         api_key = (self.config.get("render_api_key")
                    or DEFAULT_CONFIG.get("render_api_key") or "").strip()
@@ -96,15 +97,15 @@ class RLAPIMmrFetcher:
         return headers
 
     def _api_call(self, epic_id: str) -> Optional[Dict]:
-        """Appelle le serveur Render avec une connexion persistante (keep-alive).
-        Si la connexion persistante échoue (ex: fermée par le serveur),
-        on retente automatiquement avec une connexion fraîche.
+        """Call the Render server with a persistent connection (keep-alive).
+        If the persistent connection fails (e.g., closed by the
+        server), you automatically reset with a cool connection.
         """
         url = f"/mmr/{epic_id}"
 
         for attempt in range(2):  # max 2 tentatives
             conn = self._pool.acquire()
-            conn_ok = True  # remis à zéro à chaque tentative
+            conn_ok = True  # reset to zero each attempt
             try:
                 conn.request("GET", url, headers=self._headers())
                 resp = conn.getresponse()
@@ -114,29 +115,29 @@ class RLAPIMmrFetcher:
                 if data.get("success"):
                     return data["mmr"]
                 else:
-                    # "error" = erreur métier, "detail" = erreur FastAPI (ex: 401 clé API invalide)
+                    # The service uses "error" and FastAPI uses "detail" (for example, an invalid API key).
                     err = data.get("error") or data.get("detail") or "inconnue"
-                    self.signals.log_event.emit(f"[Render] Erreur pour {epic_id}: {err}")
+                    self.signals.log_event.emit(tr('[Render] Request for {id} failed: {error}', id=epic_id, error=err))
                     return None
             except (http.client.HTTPException, ConnectionError, OSError) as e:
-                # Connexion douteuse : on la ferme, elle ne retourne jamais au pool
+                # Close the suspect connection so it cannot return to the pool.
                 conn_ok = False
                 try: conn.close()
                 except Exception: pass
                 err_str = str(e).lower()
                 if attempt == 0 and ("closed" in err_str or "reset" in err_str or "refused" in err_str):
                     self.signals.log_event.emit(
-                        "[Render] Connexion perdue, nouvelle tentative...")
+                        tr('[Render] Connection lost. Retrying…'))
                     continue
-                self.signals.log_event.emit(f"[Render] HTTP erreur pour {epic_id}: {e}")
+                self.signals.log_event.emit(tr('[Render] HTTP error for {id}: {error}', id=epic_id, error=e))
                 return None
             except Exception as e:
-                # Réponse invalide (JSON tronqué, etc.) : connexion potentiellement
-                # désynchronisée — ne pas la réutiliser
+                # Invalid response (JSON truncated, etc.): potentially
+                # unsynchronized connection — do not reuse it
                 conn_ok = False
                 try: conn.close()
                 except Exception: pass
-                self.signals.log_event.emit(f"[Render] Erreur pour {epic_id}: {e}")
+                self.signals.log_event.emit(tr('[Render] Request for {id} failed: {error}', id=epic_id, error=e))
                 return None
             finally:
                 if conn_ok:
@@ -145,7 +146,7 @@ class RLAPIMmrFetcher:
         return None
 
     def _batch_api_call(self, epic_ids: List[str]) -> Dict:
-        """Appelle le serveur Render pour un batch MMR (avec keep-alive)."""
+        """Call the Render server for a MMR batch (with keep-alive)."""
         url = "/mmr/batch"
         body = json.dumps({"epic_ids": epic_ids}).encode()
         conn = self._pool.acquire()
@@ -161,7 +162,7 @@ class RLAPIMmrFetcher:
             conn_ok = False
             try: conn.close()
             except Exception: pass
-            self.signals.log_event.emit(f"[Render] Erreur batch : {e}")
+            self.signals.log_event.emit(tr('[Render] Batch request failed: {error}', error=e))
             return {}
         finally:
             if conn_ok:
@@ -169,23 +170,23 @@ class RLAPIMmrFetcher:
 
     def fetch_sync(self, username: str, platform: str, user_id: Optional[str] = None) -> Dict[str, Dict]:
         """
-        Récupère le MMR d'un joueur.
+        Recovers the MMR from a player.
         
         - username: pseudo ou Epic ID
-        - platform: "epic" uniquement supporté
-        - user_id: Epic ID (UUID 32 caractères)
+        - platform: "epic" only supported
+        - user_id: Epic ID (UUID 32 characters)
         """
         target_id = user_id or username
         if not target_id:
-            raise Exception("Aucun ID fourni")
+            raise Exception("No account ID provided")
 
-        self.signals.log_event.emit(f"[Render] Fetch MMR pour {target_id}")
+        self.signals.log_event.emit(tr('[Render] Requesting MMR for {id}', id=target_id))
         data = self._api_call(target_id)
         
         if data is None:
-            raise Exception("Impossible de récupérer le MMR depuis le serveur Render")
+            raise Exception(tr("Could not retrieve MMR from the Render server."))
 
-        # Normalise les playlists au format attendu par BakkyTrack
+        # Convert playlist keys to the numeric IDs BakkyTrack uses.
         result = {}
         for playlist_key, mmr_data in data.items():
             playlist_id = PLAYLIST_KEY_TO_ID.get(playlist_key)
@@ -195,14 +196,14 @@ class RLAPIMmrFetcher:
         return result
 
     def fetch_players_batch_sync(self, epic_ids: List[str]) -> Dict[str, Dict]:
-        """Récupère le MMR de plusieurs joueurs en une seule requête."""
+        """Recovers the MMR from multiple players in a single query."""
         if not epic_ids:
             return {}
         
-        self.signals.log_event.emit(f"[Render] Batch MMR pour {len(epic_ids)} joueurs")
+        self.signals.log_event.emit(tr('[Render] Requesting MMR for %n player(s)', n=len(epic_ids)))
         results = self._batch_api_call(epic_ids)
         
-        # Normalise les données
+        # Normalize data
         normalized = {}
         for epic_id, data in results.items():
             if data:

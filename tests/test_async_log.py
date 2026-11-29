@@ -65,7 +65,7 @@ class AsyncTeeLoggerTests(unittest.TestCase):
                 self.assertTrue(logger.close(timeout=2))
             output = "".join(blocked.parts)
             self.assertIn("[Logger]", output)
-            self.assertIn("1998 écriture(s)", output)
+            self.assertIn("1998 write(s)", output)
             self.assertIn("writer blocked", output)
             self.assertTrue(blocked.closed)
 
@@ -125,7 +125,7 @@ class AsyncTeeLoggerTests(unittest.TestCase):
             self.assertEqual(logger.write("x" * 20000), 20000)
             self.assertTrue(logger.close())
             output = path.read_text(encoding="utf-8")
-            self.assertIn("19984 caractère(s)", output)
+            self.assertIn("19984 character(s)", output)
             self.assertTrue(output.endswith("x" * 16))
             self.assertLess(len(output), 256)
 

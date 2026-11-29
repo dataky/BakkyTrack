@@ -1,4 +1,4 @@
-"""config.py — Constantes, Config, chemins, contexte SSL, helpers partagés."""
+"""config.py — Constants, Config, paths, context SSL, shared helpers."""
 import os, sys, json, ssl as _ssl, threading
 
 # ── Chemins ──────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ PLAYLIST_ID_TO_KEY = {
 }
 PLAYLIST_KEY_TO_ID = {key: pid for pid, key in PLAYLIST_ID_TO_KEY.items()}
 
-# ── Rangs Rocket League (source unique — importé par mmr.py, sound.py) ────
+# ── Ranks Rocket League (single source — imported by mmr.py, sound.py) ────
 RANKS = [
     "Unranked",
     "Bronze I", "Bronze II", "Bronze III",
@@ -64,7 +64,7 @@ PLATFORM_SLUGS = {
     "ps4": "psn", "xbox": "xbl", "switch": "switch",
 }
 
-# ── Préfixes PrimaryId → plateforme ───────────────────────────────────────
+# ── Prefixes PrimaryId → platform ───────────────────────────────────────
 _PLAT_PREFIX_MAP = {
     "Steam|": "steam", "Epic|": "epic", "PS4|": "ps4",
     "XboxOne|": "xbox", "Switch|": "switch",
@@ -72,7 +72,7 @@ _PLAT_PREFIX_MAP = {
 
 
 def platform_from_id(primary_id: str) -> str:
-    """Déduit la plateforme depuis un PrimaryId (ex: 'Steam|123' → 'steam')."""
+    """Deducts the platform from a PrimaryId (ex: 'Steam|123' → 'steam')."""
     for prefix, plat in _PLAT_PREFIX_MAP.items():
         if primary_id.startswith(prefix):
             return plat
@@ -80,11 +80,11 @@ def platform_from_id(primary_id: str) -> str:
 
 
 def id_from_primary_id(primary_id: str) -> str:
-    """Extrait l'ID utilisateur depuis un PrimaryId (ex: 'Steam|123' → '123')."""
+    """Extract the user ID from a PrimaryId (ex: 'Steam|123' → '123')."""
     parts = primary_id.split("|")
     return parts[1] if len(parts) >= 2 else primary_id
 
-# ── Contexte SSL — embarque certifi si disponible (fix PyInstaller) ───────
+# ── SSL context — use bundled certifi when available (PyInstaller) ───────
 try:
     import certifi as _certifi
     SSL_CTX = _ssl.create_default_context(cafile=_certifi.where())
@@ -98,7 +98,7 @@ SSL_CTX_NOVERIFY = _ssl.create_default_context()
 SSL_CTX_NOVERIFY.check_hostname = False
 SSL_CTX_NOVERIFY.verify_mode    = _ssl.CERT_NONE
 
-# ── Icône par défaut (base64) ────────────────────────────────────────────
+# ── Default icon (base64) ────────────────────────────────────────────
 DEFAULT_ICON_B64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAB4ElEQVR4nO2bXVLDMAyEVYZzwDXhBHBNuEh5asd47FiKtdIm8ffYyY92tbYzaSyyuDa3yJu9fdzvmuN+v29hdUFvpBU8AmmI+4W9RPfwNsPtYmjhNV5GTF8kWnjNrBEvMydni/eoYbd7XuJ/vsbHvH+Oj9mbhFfrCQxdb/Goy2qEaQh4i/fqfom1RrUBrJ1vYalVZQBCvKb7M2hrnloF0Fjjv4ehAUeKfo2m9k0DUOLR8S8ZaegakN15z/hvaaGeAyJoGoDsPmLt19DTtBJQ/5DdfSQtbXQJiFj7S+gMiOafAWeO/4NaI1UCouMvEmQAS/dbUCUgg6cBZ3r0HVFqNb8Ss6KNf9YT4mGGACohhzEABdQAr9kfOT/QJwA9OcIMYF77S6gTELE0wpbBUfGjhEQ9F6QkgGl4PA2I/CxlBLr7pVbqOSACOgNO/0Zoa/ynvw9gmgdQ1BpphkBG90VIDMgSL9IwADkMstf/lrb0BGR2X6RjQNRkGCm+pyksAdnx79E1AJ0Chu6LDBKAMoFFvIhiCBz54UhTe/g/Q9mzfo3KgCOmQFuzOgEeJkR131KraQjMmMAoXiTgc/nH+I98y2Nh9yRouSGreJG1ZWZtmlrb5jwvVnPJjZNbMG6dXVydP/yruvfRgdsmAAAAAElFTkSuQmCC"
 
 DEFAULT_CONFIG = {
@@ -167,8 +167,8 @@ DEFAULT_CONFIG = {
     "pos_ball_overlay":              [],
     "smurf_detection_enabled":       True,
     "mmr_source":                    "rlapi",
-    # Clé API du serveur Render (header X-API-Key). Doit correspondre à la
-    # variable d'environnement API_KEY du serveur. Vide = pas d'authentification.
+    # API key of the Render server (header X-API-Key). Must match the
+    # API_KEY environment variable of the server. Empty = no authentication.
     "render_api_key":                "vQUOCg9hDRci0dpE6VfHZgI2HhkTgDZfhyrw_zKD2Gs",
     "bot_refresh_token": "",
     "bot_account_id": "",
@@ -176,26 +176,25 @@ DEFAULT_CONFIG = {
     "github_repo": "dataky/BakkyTrack",
     # ── Interface ────────────────────────────────────────────────────────
     "ui_theme":         "light",    # "dark" | "light"
-    "ui_language":      "fr",       # "fr" | "en"
+    "ui_language":      "system",   # "system" | "en" | "de" | "fr"
     "titlebar_handle":  "@Dataky_",
     "launch_at_startup": False,
-    # Dossier d'installation de Rocket League. Vide = détection automatique
-    # (bibliothèques Steam, manifestes Epic, jeu en cours, scan des disques).
+    # Installation folder for Rocket League. Empty = automatic detection
+    # (Steam libraries, Epic manifests, the running game, or a drive scan).
     "rl_install_path":  "",
-    # Compte reconnu automatiquement en jeu, réutilisé au démarrage suivant.
-    # Effacé par le bouton « Changer de compte ».
+    # Account automatically recognized in play, reused at the next boot.
+    # Deleted by the "Change Account" button.
     "last_detected_name":       "",
     "last_detected_primary_id": "",
 }
 
 
 class Config:
-    """Gestion de la configuration avec sauvegarde garantie des comptes sensibles."""
+    """Load settings and persist changes to the user's configuration file."""
     
     _AUTOSAVE_DELAY = 2.0  # seconds
-    # Clés sensibles qui DOIVENT être sauvegardées immédiatement.
-    # ATTENTION: ne pas mettre de clés éditables via textChanged ici,
-    # sinon chaque frappe déclenche une écriture disque !
+    # Sensitive keys that MUST be saved immediately.
+    # Keep keys edited by textChanged out of this set to avoid writes per keystroke.
     _IMMEDIATE_SAVE_KEYS = set()
 
     def __init__(self):
@@ -205,54 +204,53 @@ class Config:
 
     @staticmethod
     def _safe_print(msg: str):
-        """print() qui ne lève jamais (consoles cp1252, stdout absent…)."""
+        """Print safely when stdout is absent or cannot encode the text."""
         try:
             print(msg)
         except Exception:
             pass
 
     def _load(self):
-        """Charge la config depuis %LOCALAPPDATA%\\BakkyTrack\\config.json (ou fallback depuis Program Files)."""
+        """Load the config from %LOCALAPPDATA%\\BakkyTrack\\config.json (or fallback from Program Files)."""
         loaded = None
         try:
-            # utf-8-sig : un config.json réenregistré par le Bloc-notes ou un
-            # script PowerShell porte un BOM. Lu en "utf-8" strict, le parse
-            # échouait et TOUS les réglages repartaient silencieusement à zéro.
+            # A config saved by Notepad or PowerShell can contain a UTF-8 BOM.
+            # Accept it so a valid config does not fall back to the defaults.
             with open(CONFIG_PATH, encoding="utf-8-sig") as f:
                 loaded = json.load(f)
         except FileNotFoundError:
             pass
         except json.JSONDecodeError as e:
-            self._safe_print(f"[Config] Erreur JSON : {e}")
+            self._safe_print(f"[Config] JSON error: {e}")
         except Exception as e:
-            self._safe_print(f"[Config] Erreur lors du chargement : {e}")
+            self._safe_print(f"[Config] Could not load settings: {e}")
 
-        # Le print est HORS du try de chargement : une erreur d'encodage console
-        # ne doit pas faire basculer sur le template (qui écraserait les réglages).
+        # Keep logging outside the loading try block so console errors cannot
+        # trigger the template fallback and overwrite settings.
         if loaded is not None:
             self._d.update(loaded)
-            self._safe_print(f"[Config] Chargée depuis {CONFIG_PATH}")
+            self._safe_print(f"[Config] Loaded from {CONFIG_PATH}")
             if self._d.get("bot_account_name"):
-                self._safe_print(f"[Config] Compte bot chargé : {self._d['bot_account_name']}")
+                self._safe_print(f"[Config] Loaded bot account: {self._d['bot_account_name']}")
             return
 
-        # Fallback : chargement depuis le template installé (Program Files)
+        # Fallback: loading from the installed template (Program Files)
         try:
             with open(CONFIG_TEMPLATE, encoding="utf-8-sig") as f:
                 loaded = json.load(f)
             self._d.update(loaded)
-            self._safe_print(f"[Config] Chargée depuis le template {CONFIG_TEMPLATE}")
-            # Sauvegarde immédiate dans %LOCALAPPDATA% pour la prochaine fois
+            self._safe_print(f"[Config] Loaded from the template at {CONFIG_TEMPLATE}")
+            # Save a local copy for the next startup.
             self.save()
         except Exception:
-            self._safe_print("[Config] Aucun fichier trouvé, utilisation des valeurs par défaut")
+            self._safe_print("[Config] Using default settings")
 
     def save(self, force=False) -> bool:
         """
-        Sauvegarde immédiate la config sur disque dans %LOCALAPPDATA%.
+        Instantly save config to disk in %LOCALAPPDATA%.
         
         Args:
-            force: Si True, ne pas attendre le délai auto-save
+            force: If True, do not wait for auto-save delay
         """
         # Cancel any pending auto-save since we're saving now
         if self._save_timer is not None:
@@ -263,25 +261,25 @@ class Config:
             with open(CONFIG_PATH, "w", encoding="utf-8") as f:
                 json.dump(self._d, f, indent=2, ensure_ascii=False)
         except Exception as e:
-            self._safe_print(f"[Config] Erreur sauvegarde : {e}")
+            self._safe_print(f"[Config] Could not save settings: {e}")
             return False
         if self._d.get("bot_account_name"):
-            self._safe_print(f"[Config] Sauvegardée : compte bot '{self._d['bot_account_name']}'")
+            self._safe_print(f"[Config] Saved bot account '{self._d['bot_account_name']}'")
         else:
-            self._safe_print("[Config] Sauvegardée")
+            self._safe_print("[Config] Saved")
         return True
 
     def _schedule_save(self, key=None):
         """
-        Schedule auto-save avec délai.
-        Les clés sensibles (bot_*) sont sauvegardées immédiatement.
+        Self-save schedule with delay.
+        Sensitive keys (bot_*) are saved immediately.
         """
-        # Si c'est une clé sensible, sauvegarder IMMÉDIATEMENT
+        # If this is a sensitive key, save IMMEDIATELY
         if key in self._IMMEDIATE_SAVE_KEYS:
             self.save()
             return
         
-        # Sinon, utiliser le délai d'auto-save
+        # Otherwise, use the auto-save delay
         if self._save_timer is not None:
             self._save_timer.cancel()
         self._save_timer = threading.Timer(self._AUTOSAVE_DELAY, self.save)
@@ -292,7 +290,7 @@ class Config:
         return self._d[k]
     
     def __setitem__(self, k, v):
-        """Set avec détection des clés sensibles."""
+        """Set with sensitive key detection."""
         self._d[k] = v
         self._schedule_save(key=k)
     
@@ -300,6 +298,6 @@ class Config:
         return self._d.get(k, d)
     
     def update(self, other_dict):
-        """Met à jour la config depuis un dictionnaire."""
+        """Update the config from a dictionary."""
         self._d.update(other_dict)
-        self.save()  # Sauvegarde immédiate après update
+        self.save()  # Immediate backup after update

@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>RL Overlay</title>
+<title data-i18n="overlayTitle">Rocket League Overlay</title>
+<script src="/overlay-i18n.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-family:'Rajdhani','Segoe UI',sans-serif}
@@ -27,7 +28,7 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 #losses-val{color:#ff3d57}
 #streak-val{color:#00e676}
 
-/* ── Toast résultat ──────────────────────── */
+/* ── Result toast ──────────────────────── */
 #toast{
   position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.85);
   background:rgba(12,14,20,.92);border-radius:12px;padding:28px 56px;
@@ -45,7 +46,7 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 .is-loss #toast-word{color:#ff3d57}
 .is-loss{border-color:rgba(255,61,87,.35)!important}
 
-/* barre winrate haut du toast */
+/* win rate bar at the top of the toast */
 #wr-bar{height:4px;border-radius:2px;margin-bottom:18px;background:rgba(255,61,87,.5)}
 #wr-fill{height:4px;border-radius:2px;background:#00e676;transition:width .6s ease}
 </style>
@@ -59,17 +60,17 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
   </div>
   <div class="sep"></div>
   <div class="hud-block">
-    <span class="hud-label">WIN</span>
+    <span class="hud-label" data-i18n="win">WIN</span>
     <span class="hud-val" id="wins-val">0</span>
   </div>
   <div class="sep"></div>
   <div class="hud-block">
-    <span class="hud-label">LOSS</span>
+    <span class="hud-label" data-i18n="loss">LOSS</span>
     <span class="hud-val" id="losses-val">0</span>
   </div>
   <div class="sep"></div>
   <div class="hud-block">
-    <span class="hud-label">STREAK</span>
+    <span class="hud-label" data-i18n="streak">STREAK</span>
     <span class="hud-val" id="streak-val">--</span>
   </div>
 </div>
@@ -77,21 +78,24 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 <div id="toast">
   <div id="wr-bar"><div id="wr-fill" style="width:50%"></div></div>
   <span id="toast-word">WIN</span>
-  <span id="toast-sub">BIEN JOUÉ !</span>
+  <span id="toast-sub">WELL PLAYED!</span>
   <span id="toast-stats">0W 0L</span>
 </div>
 
 <script>
 let hideTimer = null;
+let latestStats = null;
+let latestResult = null;
+const locale = new OverlayLocale();
 
 function updateHud(d){
-  document.getElementById('mmr-val').textContent    = d.mmr || '--';
-  document.getElementById('wins-val').textContent   = d.wins ?? 0;
-  document.getElementById('losses-val').textContent = d.losses ?? 0;
+  latestStats = d;
+  document.getElementById('mmr-val').textContent    = d.mmr ? locale.number.format(d.mmr) : '--';
+  document.getElementById('wins-val').textContent   = locale.number.format(d.wins ?? 0);
+  document.getElementById('losses-val').textContent = locale.number.format(d.losses ?? 0);
   const sv = d.streak_val || 0;
-  const st = d.streak_type || '';
   const sel = document.getElementById('streak-val');
-  sel.textContent = sv > 0 ? '+'+sv : sv < 0 ? ''+sv : '--';
+  sel.textContent = sv > 0 ? '+' + locale.number.format(sv) : sv < 0 ? locale.number.format(sv) : '--';
   sel.style.color = sv > 0 ? '#00e676' : sv < 0 ? '#ff3d57' : '#00e676';
   // winrate bar
   const total = (d.wins||0)+(d.losses||0);
@@ -99,21 +103,35 @@ function updateHud(d){
   document.getElementById('wr-fill').style.width = (wr*100)+'%';
 }
 
+function updateToast(result, d) {
+  const isWin = result === 'win';
+  document.getElementById('toast-word').textContent = isWin
+    ? locale.get('victory', 'VICTORY') : locale.get('defeat', 'DEFEAT');
+  document.getElementById('toast-sub').textContent = isWin
+    ? locale.get('wellPlayed', 'WELL PLAYED!') : locale.get('nextTime', 'BETTER LUCK NEXT TIME');
+  document.getElementById('toast-stats').textContent = locale.get('record', '%wins%W %losses%L')
+    .replace('%wins%', locale.number.format(d.wins || 0))
+    .replace('%losses%', locale.number.format(d.losses || 0));
+}
+
 function showToast(result, d){
+  latestResult = [result, d];
   const toast = document.getElementById('toast');
   const isWin = result === 'win';
   toast.classList.remove('show','is-win','is-loss');
   void toast.offsetWidth;
   toast.classList.add('show', isWin ? 'is-win' : 'is-loss');
-  document.getElementById('toast-word').textContent = isWin ? 'VICTOIRE' : 'DÉFAITE';
-  document.getElementById('toast-sub').textContent  = isWin ? 'BIEN JOUÉ !' : 'LA PROCHAINE FOIS';
-  document.getElementById('toast-stats').textContent = (d.wins||0)+'W '+(d.losses||0)+'L';
+  updateToast(result, d);
   clearTimeout(hideTimer);
   hideTimer = setTimeout(()=> toast.classList.remove('show'), 6000);
 }
 
-// ── SSE connexion ──────────────────────────
+// ── SSE connection ──────────────────────────
 const es = new EventSource('/events');
+locale.listen(es, () => {
+  if (latestStats) updateHud(latestStats);
+  if (latestResult) updateToast(...latestResult);
+});
 es.addEventListener('stats',  e => { try{ updateHud(JSON.parse(e.data)); }catch(ex){} });
 es.addEventListener('result', e => {
   try{
@@ -123,7 +141,7 @@ es.addEventListener('result', e => {
   }catch(ex){}
 });
 
-// ── Poll initial pour avoir les stats tout de suite ──
+// ── Fetch the initial stats ──
 fetch('/stats').then(r=>r.json()).then(updateHud).catch(()=>{});
 </script>
 </body>

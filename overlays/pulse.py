@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker. (pulse edition)"""
+"""Auto-generated — overlay plugin for RL Tracker. (pulse edition)"""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF, QPropertyAnimation, QEasingCurve
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget, QGraphicsOpacityEffect
@@ -48,7 +49,7 @@ C_SEP     = "#1C2232"
 
 
 class _GlowDot(QWidget):
-    """Petit séparateur point lumineux."""
+    """Small separator light point."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(6, 36)
@@ -67,7 +68,7 @@ class _GlowDot(QWidget):
 
 
 class _StatSeg(QWidget):
-    """Un segment label + valeur, avec hover glow."""
+    """A label + value segment, with hover glow."""
 
     def __init__(self, key, label, color, parent=None):
         super().__init__(parent)
@@ -80,7 +81,7 @@ class _StatSeg(QWidget):
         h.setContentsMargins(10, 0, 10, 0)
         h.setSpacing(5)
 
-        self._lbl_w = QLabel(label)
+        self._lbl_w = bind_text(QLabel(), label)
         self._lbl_w.setStyleSheet(
             "color:rgba(140,155,190,0.50);"
             "font-size:7px;"
@@ -137,8 +138,8 @@ class _StatSeg(QWidget):
 
 class _PulseCard(QWidget):
     """
-    Overlay pulse ultra-compact : barre horizontale 400×40.
-    Design premium : fond satiné, micro-séparateurs, barre WR bicolore animée.
+    Ultra-compact Pulse overlay with a 400×40 horizontal bar.
+    Premium design: satin background, micro-separators, two-tone WR bar.
     """
 
     def __init__(self):
@@ -158,7 +159,7 @@ class _PulseCard(QWidget):
         lay.setContentsMargins(10, 0, 10, 0)
         lay.setSpacing(0)
 
-        # ── Icône de rang ─────────────────────────────────────────────────
+        # ── Icon of rank ─────────────────────────────────────────────────
         self._rank_icon = QLabel()
         self._rank_icon.setFixedSize(24, 24)
         self._rank_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -177,13 +178,13 @@ class _PulseCard(QWidget):
         lay.addWidget(sep())
         lay.addWidget(seg("delta",  "Δ",    "#aaaaaa"))
         lay.addWidget(sep())
-        lay.addWidget(seg("wins",   "W",    C_GREEN))
+        lay.addWidget(seg("wins",   message('W'),    C_GREEN))
         lay.addWidget(sep())
-        lay.addWidget(seg("losses", "L",    C_RED))
+        lay.addWidget(seg("losses", message('L'),    C_RED))
         lay.addWidget(sep())
-        lay.addWidget(seg("stk",    "STK",  C_GREEN))
+        lay.addWidget(seg("stk",    message('STK'),  C_GREEN))
 
-    # ── Animation douce de la winrate bar ─────────────────────────────────
+    # ── Smooth win rate bar animation ─────────────────────────────────
     def _tick_winrate(self):
         diff = self._target_winrate - self._winrate
         if abs(diff) < 0.002:
@@ -193,36 +194,36 @@ class _PulseCard(QWidget):
             self._winrate += diff * 0.12
         self.update()
 
-    # ── Rendu ─────────────────────────────────────────────────────────────
+    # ── Rendering ─────────────────────────────────────────────────────────────
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        R = h // 2   # rayon des coins
+        R = h // 2   # radius of corners
 
-        # — Corps principal : fond sombre semi-transparent —
+        # — Main body: semi-transparent dark background —
         path = QPainterPath()
         path.addRoundedRect(QRectF(0, 0, w, h), R, R)
 
         p.setPen(Qt.PenStyle.NoPen)
 
-        # Fond de base
+        # Background
         p.setBrush(QBrush(QColor(10, 12, 18, 225)))
         p.drawPath(path)
 
-        # Reflet subtil en haut (highlight)
+        # Subtle reflection at the top (highlight)
         hl = QLinearGradient(0, 0, 0, h * 0.55)
         hl.setColorAt(0.0, QColor(255, 255, 255, 12))
         hl.setColorAt(1.0, QColor(255, 255, 255, 0))
         p.setBrush(QBrush(hl))
         p.drawPath(path)
 
-        # — Barre de winrate en bas (3px) — clippée dans la pastille —
+        # — Winrate bar at the bottom (3px) — clipped in the tablet —
         bar_h = 3
         bar_y = h - bar_h
         win_w = max(0, min(w, int(w * self._winrate)))
 
-        p.setClipPath(path)   # ← clip : la barre reste dans les coins arrondis
+        p.setClipPath(path)   # ← clip: the bar stays in rounded corners
 
         if win_w > 0:
             g = QLinearGradient(0, 0, win_w, 0)
@@ -238,9 +239,9 @@ class _PulseCard(QWidget):
             p.setBrush(QBrush(g2))
             p.drawRect(QRectF(win_w, bar_y, w - win_w, bar_h))
 
-        p.setClipping(False)  # ← on relâche le clip pour la suite
+        p.setClipping(False)  # ← release the clip for the continuation
 
-        # Glow autour de la pastille (lueur périphérique)
+        # Glow around the tablet (peripheral glow)
         glow = QRadialGradient(w / 2, h / 2, w * 0.55)
         glow.setColorAt(0.0, QColor(0, 0, 0, 0))
         glow.setColorAt(0.7, QColor(0, 0, 0, 0))
@@ -248,7 +249,7 @@ class _PulseCard(QWidget):
         p.setBrush(QBrush(glow))
         p.drawPath(path)
 
-        # — Bordure fine ─────────────────────────────────────────────────
+        # — Thin border ─────────────────────────────────────────────────
         pen = QPen(QColor(40, 55, 90, 150))
         pen.setWidthF(0.8)
         p.setPen(pen)
@@ -257,7 +258,7 @@ class _PulseCard(QWidget):
 
         p.end()
 
-    # ── Mise à jour des données ───────────────────────────────────────────
+    # ── Updating data ───────────────────────────────────────────
     def update_stats(self, d: dict, mmr_mode: str = "both"):
         mmr    = d.get("mmr")
         chg    = d.get("mmr_change", 0)
@@ -267,12 +268,12 @@ class _PulseCard(QWidget):
         losses = d.get("losses", 0)
         total  = wins + losses
 
-        # Winrate avec animation
+        # Winrate with animation
         self._target_winrate = (wins / total) if total > 0 else 0.5
         if not self._anim_timer.isActive():
             self._anim_timer.start()
 
-        # Icône de rang
+        # Icon of rank
         pm = _get_rank_pixmap(d.get("tier_id", 0), 24)
         if pm:
             self._rank_icon.setPixmap(pm)
@@ -280,7 +281,7 @@ class _PulseCard(QWidget):
             self._rank_icon.clear()
 
         # MMR
-        self._segs["mmr"].set_value(str(mmr) if mmr and mmr_mode != "delta" else "")
+        self._segs["mmr"].set_value(number(mmr) if mmr and mmr_mode != "delta" else "")
 
         # Delta MMR
         if chg and mmr_mode != "mmr":
@@ -291,8 +292,8 @@ class _PulseCard(QWidget):
             self._segs["delta"].set_value("")
 
         # W / L
-        self._segs["wins"].set_value(str(wins) if wins else "--")
-        self._segs["losses"].set_value(str(losses) if losses else "--")
+        self._segs["wins"].set_value(number(wins) if wins else "--")
+        self._segs["losses"].set_value(number(losses) if losses else "--")
 
         # Streak
         if sv and sv > 0:

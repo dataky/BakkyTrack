@@ -1,13 +1,13 @@
-"""ui/controller_render.py — Rendu natif des overlays manette (QPainter + QSvgRenderer).
+"""ui/controller_render.py — Native overlays controller (QPainter + QSvgRenderer).
 
-Remplace l'ancien affichage QWebEngineView/HTML : mêmes SVG, mêmes positions,
-mais dessinés directement par Qt. Supprime la dépendance à QtWebEngine
-(~196 Mo de Chromium et un process séparé).
+Replaces the old QWebEngineView/HTML display: same SVG, same
+positions, but drawn directly by Qt. Removes QtWebEngine dependency
+(~196 MB of Chromium and a separate process).
 
-Les tables LAYOUTS ci-dessous sont la transcription des feuilles de style
+The LAYOUT tables below are the transcription of the style sheets
 d'origine (gamepad/PS5/style.css, gamepad/xbox/custom.css, gamepad/ps4/custom.css).
-Chaque couche reprend le principe du CSS : une image-planche (« sprite sheet »)
-rendue à `sheet`, dans laquelle on découpe la vignette située à `sprite`.
+Each layer follows the CSS principle: a board image ("sprite sheet")
+returned to `sheet`, in which the thumbnail located at `sprite` is cut.
 """
 import os
 import re
@@ -21,7 +21,7 @@ from config import BASE_DIR
 
 _GAMEPAD_DIR = os.path.join(BASE_DIR, "gamepad")
 
-# Boutons XInput
+# XInput buttons
 BTN_DPAD_UP, BTN_DPAD_DOWN = 0x0001, 0x0002
 BTN_DPAD_LEFT, BTN_DPAD_RIGHT = 0x0004, 0x0008
 BTN_START, BTN_BACK = 0x0010, 0x0020
@@ -33,30 +33,30 @@ BTN_A, BTN_B, BTN_X, BTN_Y = 0x1000, 0x2000, 0x4000, 0x8000
 
 def _layer(svg, rect, sprite=(0, 0), sheet=None, pressed=None, show="always",
            button=0, mirror=False, stick=None, trigger=None, press_dy=0.0):
-    """Décrit une couche. `rect` et `sheet` sont dans l'espace de référence.
+    """Describes a layer. `rect` and `sheet` are in the reference space.
 
-    show : "always" (toujours dessinée, la vignette change si pressée),
-           "pressed" (dessinée uniquement pressée), "trigger" (opacité analogique).
+    show: "always" (switch sprites when pressed), "pressed" (draw only when
+    pressed), or "trigger" (use the analog input for opacity).
     """
     return {"svg": svg, "rect": rect, "sprite": sprite, "sheet": sheet,
             "pressed": pressed, "show": show, "button": button, "mirror": mirror,
             "stick": stick, "trigger": trigger, "press_dy": press_dy}
 
 
-# ── XBOX — espace de référence 750 x 630 (gamepad/xbox/custom.css) ────────
-# Note : le CSS d'origine contient des background-position positifs pour le
-# bouton Y et la flèche haut du D-pad, qui pointent hors de la planche — ces
-# deux éléments ne s'affichaient jamais. Les décalages corrects sont utilisés.
+# ── XBOX — reference space 750 x 630 (gamepad/xbox/custom.css) ────────
+# Note: The original CSS contains positive background-positions for the Y
+# button and the top arrow of the D-pad, which point out of the board —
+# these two elements were never displayed. The correct offsets are used.
 _XBOX = {
     "size": (750.0, 630.0),
     "base": "xbox/base.svg",
     "disconnected": "xbox/disconnected.svg",
     "stick_shift": 22.0,
-    # Teintes sombres du corps, remplacées par la couleur choisie
-    # (reprises de xboxBodyFills dans l'ancien gamepad/overlay.html).
+    # Dark tints of the body, replaced by the selected color
+    # (company of xboxBodyFills in the old gamepad/overlay.html).
     "shell_fills": ["#050505", "#0D0808", "#141414", "#0D0D0D", "#0A0A0A"],
     "layers": [
-        # Gâchettes analogiques
+        # Analog triggers
         _layer("xbox/trigger.svg", (152, 0, 88, 121), show="trigger", trigger="L"),
         _layer("xbox/trigger.svg", (510, 0, 88, 121), show="trigger", trigger="R", mirror=True),
         # Bumpers
@@ -69,12 +69,12 @@ _XBOX = {
                show="pressed", button=BTN_BACK),
         _layer("xbox/start-select.svg", (414, 264, 33, 33), sprite=(33, 0),
                show="pressed", button=BTN_START),
-        # D-pad (visible seulement pressé)
+        # D-pad (visible only pressed)
         _layer("xbox/dpad.svg", (261, 345, 34, 56), sprite=(34, 0), show="pressed", button=BTN_DPAD_UP),
         _layer("xbox/dpad.svg", (261, 400, 34, 56), sprite=(0, 0), show="pressed", button=BTN_DPAD_DOWN),
         _layer("xbox/dpad.svg", (223, 383, 55, 35), sprite=(0, 93), show="pressed", button=BTN_DPAD_LEFT),
         _layer("xbox/dpad.svg", (278, 383, 55, 35), sprite=(0, 57), show="pressed", button=BTN_DPAD_RIGHT),
-        # ABXY : toujours visibles, la vignette du bas correspond à l'état pressé
+        # ABXY : still visible, the bottom thumbnail corresponds to the pressed state
         _layer("xbox/abxy.svg", (543, 300, 48, 48), sprite=(0, 0), pressed=(0, 48),
                button=BTN_A, press_dy=5),
         _layer("xbox/abxy.svg", (593, 250, 48, 48), sprite=(49, 0), pressed=(49, 48),
@@ -91,7 +91,7 @@ _XBOX = {
     ],
 }
 
-# ── PS5 — espace de référence 100 x 79.2 (unités vw de gamepad/PS5/style.css) ──
+# ── PS5 — reference space 100 x 79.2 (vw units of gamepad/PS5/style.css) ──
 _PS5 = {
     "size": (100.0, 79.2),
     "base": "PS5/shell.svg",
@@ -99,11 +99,11 @@ _PS5 = {
     "stick_shift": 2.0,
     "shell_fills": ["#f9f9f9"],
     "layers": [
-        # Pavé tactile et barre lumineuse (décor, toujours visibles)
+        # Touch pad and light bar (decorator, always visible)
         _layer("PS5/touchpad.svg", (29.8152, 13.4086, 40.2075, 21.9137),
                sheet=(42.207492, 46.827496), sprite=(1, 1), pressed=(1, 23.9138)),
         _layer("PS5/lightbar.svg", (28.9450, 15.6201, 42.1340, 21.1098), sheet="cover"),
-        # Gâchettes : fond statique puis partie analogique
+        # Tasks: static bottom and analog part
         _layer("PS5/triggers.svg", (12.4240, 0, 12.4615, 11.6896),
                sheet=(27.923010, 26.379214), sprite=(1, 1)),
         _layer("PS5/triggers.svg", (74.8407, 0, 12.4615, 11.6896),
@@ -131,7 +131,7 @@ _PS5 = {
                sheet=(8.761668, 12.380259), sprite=(1, 1), pressed=(1, 6.6902), button=BTN_BACK),
         _layer("PS5/back_start.svg", (71.9250, 18.5723, 2.8808, 4.6901),
                sheet=(8.761668, 12.380259), sprite=(4.8809, 1), pressed=(4.8809, 6.6902), button=BTN_START),
-        # Croix / Rond / Carré / Triangle
+        # Cross / Round / Square / Triangle
         _layer("PS5/abxy.svg", (77.7648, 35.8442, 6.7998, 6.7998),
                sheet=(32.199429, 16.599693), sprite=(1, 1), pressed=(1, 8.7999), button=BTN_A),
         _layer("PS5/abxy.svg", (85.0912, 28.4474, 6.7998, 6.7998),
@@ -153,9 +153,9 @@ _PS5 = {
     ],
 }
 
-# ── PS4 — espace de référence 806 x 599 (gamepad/ps4/custom.css) ──────────
-# Les fichiers .svgz de ce dossier sont en réalité du XML non compressé :
-# ils sont chargés via QByteArray pour contourner la détection par extension.
+# ── PS4 — Reference space 806 x 599 (gamepad/ps4/custom.css) ──────────
+# The .svgz files in this folder are actually uncompressed XML:
+# they are loaded via QByteArray to bypass the detection by extension.
 _PS4 = {
     "size": (806.0, 599.0),
     "base": "ps4/base.svgz",
@@ -169,7 +169,7 @@ _PS4 = {
         _layer("ps4/bumper.svgz", (598, 94, 99, 23), show="pressed", button=BTN_RB, mirror=True),
         _layer("ps4/start.svgz", (227, 142, 28, 46), show="pressed", button=BTN_BACK),
         _layer("ps4/start.svgz", (551, 142, 28, 46), show="pressed", button=BTN_START),
-        # D-pad : toujours visible, vignette du bas si pressé
+        # D-pad: always visible, bottom thumbnail if pressed
         _layer("ps4/dpad.svgz", (136, 181, 36, 52), sprite=(37, 0), pressed=(37, 52), button=BTN_DPAD_UP),
         _layer("ps4/dpad.svgz", (136, 255, 36, 52), sprite=(0, 0), pressed=(0, 52), button=BTN_DPAD_DOWN),
         _layer("ps4/dpad.svgz", (92, 226, 52, 36), sprite=(104, 0), pressed=(104, 52), button=BTN_DPAD_LEFT),
@@ -189,10 +189,10 @@ LAYOUTS = {"xbox": _XBOX, "ps5": _PS5, "ps4": _PS4}
 
 
 class _SvgCache:
-    """Rend les SVG en QPixmap, avec recoloration optionnelle du corps.
+    """Returns SVG in QPixmap, with optional body recoloration.
 
-    Le cache est indexé par (fichier, taille, couleur) : sans lui, chaque image
-    serait re-rastérisée à 60 Hz."""
+    The cache is indexed by (file, size, color): without
+    it, each image would be re-rasterized at 60 Hz."""
 
     def __init__(self):
         self._pixmaps = {}
@@ -203,8 +203,8 @@ class _SvgCache:
         self._sources.clear()
 
     def _source(self, rel_path, color_hex=None, body_fills=None):
-        # body_fills fait partie de la clé : le même fichier peut être demandé
-        # avec et sans recoloration (coque vs. simple calque).
+        # body_fills is part of the key: the same file can be requested
+        # with and without recoloration (hull vs. single layer).
         key = (rel_path, color_hex, tuple(body_fills) if body_fills else None)
         if key in self._sources:
             return self._sources[key]
@@ -218,8 +218,8 @@ class _SvgCache:
         if color_hex and body_fills:
             text = raw.decode("utf-8", errors="replace")
             for orig in body_fills:
-                # Insensible à la casse, comme les RegExp 'gi' de l'ancien JS :
-                # les SVG mélangent #0A0A0A et #0a0a0a.
+                # Insensitive to the case, like the RegExp 'gi' of the old JS:
+                # SVG mixes #0A0A0A and #0a0a0a.
                 text = re.sub(f'fill="{re.escape(orig)}"', f'fill="{color_hex}"',
                               text, flags=re.IGNORECASE)
                 text = re.sub(f'fill:{re.escape(orig)};', f'fill:{color_hex};',
@@ -237,8 +237,8 @@ class _SvgCache:
         raw = self._source(rel_path, color_hex, body_fills)
         if raw is None:
             return None
-        # QByteArray : les .svgz du dossier ps4 ne sont pas réellement gzippés,
-        # QSvgRenderer les rejetterait s'il se fiait à l'extension.
+        # QByteArray: the .svgz of the ps4 folder are not really gzipped,
+        # QSvgRenderer would reject them if he relied on the extension.
         renderer = QSvgRenderer(QByteArray(raw))
         if not renderer.isValid():
             return None
@@ -255,7 +255,7 @@ class _SvgCache:
 
 
 class ControllerCanvas(QWidget):
-    """Overlay manette dessiné intégralement par Qt (aucun moteur web)."""
+    """Overlay controller designed entirely by Qt (no web engine)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -266,7 +266,7 @@ class ControllerCanvas(QWidget):
         self._state = None
         self._color_hex = None
 
-    # ── API (équivalente à celle exposée au JS de l'ancien overlay) ───────
+    # ── API (equivalent to the one exposed to the JS of the old overlay) ───────
     def set_controller_type(self, ctype: str):
         ctype = ctype if ctype in LAYOUTS else "ps5"
         if ctype != self._type:
@@ -287,7 +287,7 @@ class ControllerCanvas(QWidget):
         w, h = LAYOUTS[self._type]["size"]
         return h / w
 
-    # ── Rendu ────────────────────────────────────────────────────────────
+    # ── Rendering ────────────────────────────────────────────────────────────
     def paintEvent(self, _event):
         lay = LAYOUTS[self._type]
         ref_w, ref_h = lay["size"]
@@ -337,7 +337,7 @@ class ControllerCanvas(QWidget):
         x, y, w, h = layer["rect"]
         sprite = layer["pressed"] if (pressed and layer["pressed"]) else layer["sprite"]
 
-        # Décalage analogique des sticks
+        # Analog stripping of sticks
         if layer["stick"]:
             shift = LAYOUTS[self._type]["stick_shift"]
             if layer["stick"] == "L":
@@ -352,7 +352,7 @@ class ControllerCanvas(QWidget):
         sheet = layer["sheet"]
         if sheet == "cover":                      # background-size: cover
             sheet_w, sheet_h = w, h
-        elif sheet is None:                       # taille naturelle du SVG
+        elif sheet is None:                       # natural size of the SVG
             nat = self._natural_size(layer["svg"])
             if nat is None:
                 return

@@ -1,3 +1,4 @@
+from i18n import number, tr
 import urllib.request
 import urllib.error
 import json
@@ -16,19 +17,19 @@ class DiscordWebhookService:
         def _send():
             try:
                 color = 0x00e676 if result == "win" else 0xff3d57
-                title = "Victoire!" if result == "win" else "Défaite"
+                title = tr("Victory") if result == "win" else tr("Defeat")
                 sign = "+" if mmr_change is not None and mmr_change > 0 else ""
-                mmr_text = f"{sign}{mmr_change}" if mmr_change is not None else "Indisponible"
-                my_score_text = str(my_score) if my_score is not None else "—"
-                opp_score_text = str(opp_score) if opp_score is not None else "—"
+                mmr_text = f"{sign}{number(mmr_change)}" if mmr_change is not None else tr("Unavailable")
+                my_score_text = number(my_score) if my_score is not None else "—"
+                opp_score_text = number(opp_score) if opp_score is not None else "—"
                 
                 payload = {
                     "username": "BakkyTrack",
                     "embeds": [{
-                        "title": f"Match Terminé : {title}",
+                        "title": tr("Match ended: {result}", result=title),
                         "color": color,
                         "fields": [
-                            {"name": "Score", "value": f"{my_score_text} - {opp_score_text}", "inline": True},
+                            {"name": tr("Score"), "value": f"{my_score_text} - {opp_score_text}", "inline": True},
                             {"name": "MMR", "value": mmr_text, "inline": True}
                         ]
                     }]
@@ -42,8 +43,8 @@ class DiscordWebhookService:
                 
                 with urllib.request.urlopen(req, timeout=5) as response:
                     pass
-                self.signals.log_event.emit("[Webhook] Résultat envoyé avec succès.")
+                self.signals.log_event.emit(tr('[Webhook] Match result sent.'))
             except Exception as e:
-                self.signals.log_event.emit(f"[Webhook] Erreur d'envoi: {e}")
+                self.signals.log_event.emit(tr('[Webhook] Could not send the result: {error}', error=e))
                 
         threading.Thread(target=_send, daemon=True).start()

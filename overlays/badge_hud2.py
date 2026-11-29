@@ -1,21 +1,22 @@
 """
-badge_hud.py — Overlay "Badges colorés" (200×152)
-Plugin overlay pour BakkyTrack / rl_tracker.py
+badge_hud.py — Overlay "Coloured Bags" (200×152)
+Overlay plugin for BakkyTrack / rl_tracker.py
 
-Placer ce fichier dans :  <dossier_du_tracker>/overlays/badge_hud.py
+Place this file in: <dossier_du_tracker>/overlays/badge_hud.py
 
-Chaque stat dans un badge arrondi avec sa propre couleur d'accent.
+Each stat in a rounded badge with its own accent color.
 Layout :
   ┌─────────────────────────────┐
   │ • BakkyTrack                │  ← header discret
   │    1234   +12               │  ← MMR + delta
   ├─────────┬────────┬──────────┤
-  │   14 W  │  8 L  │  +3 STK  │  ← badges colorés
+  Promotional │ 14 W │ 8 L │ +3 STK │ ← Colourful badges
   ├─────────────────────────────┤
-  │ WR ████████░░░░░░  63 %     │  ← barre winrate
+  │ WR ████████░░░░░░  63 %     │  ← win rate bar
   └─────────────────────────────┘
 """
 
+from i18n import bind_text, message, number
 from PyQt6.QtCore    import Qt, QRectF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtGui     import (
@@ -80,7 +81,7 @@ class Overlay(QWidget):
         mmr_row.setSpacing(6)
         mmr_row.setContentsMargins(0, 0, 0, 0)
 
-        # Icône de rang (45×45)
+        # Range icon (45×45)
         self._rank_icon = QLabel()
         self._rank_icon.setFixedSize(45, 45)
         self._rank_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -111,9 +112,9 @@ class Overlay(QWidget):
         badges_row.setContentsMargins(0, 0, 0, 0)
 
         for key, label, color in [
-            ("wins",   "W",   "#00e676"),
-            ("losses", "L",   "#ff3d57"),
-            ("stk",    "STK", "#00cfff"),
+            ("wins",   message('W'),   "#00e676"),
+            ("losses", message('L'),   "#ff3d57"),
+            ("stk",    message('STK'), "#00cfff"),
         ]:
             badge = QWidget()
             badge.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -129,7 +130,7 @@ class Overlay(QWidget):
                 f"color:{color};font-size:17px;font-weight:800;"
                 "background:transparent;")
 
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 f"color:{color}80;font-size:7px;letter-spacing:2px;"
@@ -145,7 +146,7 @@ class Overlay(QWidget):
         # ── Winrate label ─────────────────────────────────────────────────
         wr_row = QHBoxLayout()
         wr_row.setContentsMargins(0, 2, 0, 0)
-        wr_label = QLabel("WIN RATE")
+        wr_label = bind_text(QLabel(), message('WIN RATE'))
         wr_label.setStyleSheet(
             "color:rgba(160,170,190,0.45);font-size:7px;letter-spacing:1.5px;"
             "font-weight:600;background:transparent;")
@@ -158,13 +159,13 @@ class Overlay(QWidget):
         wr_row.addWidget(self._wr_lbl)
         root.addLayout(wr_row)
 
-    # ── Dessin de fond ────────────────────────────────────────────────────
+    # ── Background drawing ────────────────────────────────────────────────────
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Corps principal semi-opaque
+        # Semi-opaque main panel
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(10, 12, 20, 218)))
         p.drawRoundedRect(0, 0, w, h, 10, 10)
@@ -176,10 +177,10 @@ class Overlay(QWidget):
         p.setBrush(QBrush(halo))
         p.drawRoundedRect(0, 0, w, h, 10, 10)
 
-        # ── Badges arrière-plan colorés (zone W/L/STK) ────────────────────
+        # ── Colored background badges (zone W/L/STK) ────────────────────
         badge_y   = 74
         badge_h   = 44
-        inner_w   = w - 24           # 12px marge de chaque côté
+        inner_w   = w - 24           # 12px margin on each side
         gap       = 5
         badge_w   = (inner_w - 2 * gap) // 3
         bg_colors = [
@@ -192,7 +193,7 @@ class Overlay(QWidget):
             p.setBrush(QBrush(c))
             p.drawRoundedRect(QRectF(x, badge_y, badge_w, badge_h), 7, 7)
 
-            # Micro-ligne de couleur en haut du badge
+            # Micro-color line at the top of the badge
             accent_colors = ["#00e676", "#ff3d57", "#00cfff"]
             gc = QLinearGradient(x, badge_y, x + badge_w, badge_y)
             gc.setColorAt(0.0, QColor(accent_colors[i]))
@@ -200,7 +201,7 @@ class Overlay(QWidget):
             p.setBrush(QBrush(gc))
             p.drawRoundedRect(QRectF(x, badge_y, badge_w, 2), 1, 1)
 
-        # ── Barre winrate (4 px) en bas ────────────────────────────────────
+        # ── Winrate bar (4 px) bottom ────────────────────────────────────
         bar_x = 12
         bar_w = w - 24
         bar_y = h - 10
@@ -220,7 +221,7 @@ class Overlay(QWidget):
             p.setBrush(QBrush(g2))
             p.drawRoundedRect(QRectF(bar_x + win_w, bar_y, bar_w - win_w, 4), 2, 2)
 
-        # ── Accent dégradé bleu→orange en haut ────────────────────────────
+        # ── Accent gradient blue→orange top ────────────────────────────
         g3 = QLinearGradient(0, 0, w, 0)
         g3.setColorAt(0.0, QColor("#1A8CFF"))
         g3.setColorAt(1.0, QColor("#FF6B00"))
@@ -228,7 +229,7 @@ class Overlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(QRectF(0, 0, w, 3), 2, 2)
 
-        # ── Bordure externe ────────────────────────────────────────────────
+        # ── Outer border ────────────────────────────────────────────────
         pen = QPen(QColor(50, 65, 100, 130))
         pen.setWidth(1)
         p.setPen(pen)
@@ -237,7 +238,7 @@ class Overlay(QWidget):
 
         p.end()
 
-    # ── Mise à jour des stats ──────────────────────────────────────────────
+    # ── Updating of stats ──────────────────────────────────────────────
     def update_stats(self, d, mmr_mode="both"):
         mmr    = d.get("mmr")
         chg    = d.get("mmr_change", 0)
@@ -250,7 +251,7 @@ class Overlay(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()   # force repaint
 
-        # ── Icône de rang ──────────────────────────────────────────────────
+        # ── Icon of rank ──────────────────────────────────────────────────
         pm = _get_rank_pixmap(d.get("tier_id", 0), 45)
         if pm:
             self._rank_icon.setPixmap(pm)
@@ -263,7 +264,7 @@ class Overlay(QWidget):
         if mmr_mode == "delta":
             self._mmr_lbl.setText("")
         else:
-            self._mmr_lbl.setText(str(mmr) if mmr else "--")
+            self._mmr_lbl.setText(number(mmr) if mmr else "--")
 
         # ── Delta ─────────────────────────────────────────────────────────
         if chg and mmr_mode != "mmr":
@@ -275,7 +276,7 @@ class Overlay(QWidget):
         elif mmr_mode == "delta" and chg:
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
-            # Affiche le delta en grand si mode delta
+        # Use the large delta value in delta-only mode.
             self._mmr_lbl.setStyleSheet(
                 f"color:{clr};font-size:30px;font-weight:900;"
                 "letter-spacing:-1px;background:transparent;")
@@ -285,8 +286,8 @@ class Overlay(QWidget):
             self._delta_lbl.setText("")
 
         # ── W / L ─────────────────────────────────────────────────────────
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
 
         # ── Streak ────────────────────────────────────────────────────────
         if sv > 0:

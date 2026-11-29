@@ -1,4 +1,4 @@
-"""ui/streamer_bar.py — StreamerModeBar (barre noire haut d'écran)."""
+"""ui/streamer_bar.py — StreamerModeBar (black bar high screen)."""
 import sys
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QWidget, QLabel, QApplication

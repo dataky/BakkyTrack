@@ -1,3 +1,4 @@
+from i18n import message, number, tr
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QPushButton
 from PyQt6.QtGui import QPainter, QColor, QPen, QPainterPath
 from PyQt6.QtCore import Qt, QRectF
@@ -24,13 +25,13 @@ class MMRGraphWidget(QWidget):
         
         if not self.history:
             painter.setPen(QColor(C_MUTE))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Pas assez de données pour le graphique")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr('Not enough data for the chart'))
             painter.end()
             return
             
         if len(self.history) == 1:
             painter.setPen(QColor(C_MUTE))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Jouez un autre match pour voir la courbe")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr('Play another match to see the trend'))
             painter.end()
             return
 
@@ -56,7 +57,7 @@ class MMRGraphWidget(QWidget):
             y = margin_y + graph_h - ((val - min_mmr) / diff) * graph_h
             painter.drawLine(margin_x, int(y), w - margin_x, int(y))
             painter.setPen(QColor(C_TEXT))
-            painter.drawText(5, int(y) + 4, str(int(val)))
+            painter.drawText(5, int(y) + 4, number(val))
             painter.setPen(QPen(QColor(C_MUTE), 1, Qt.PenStyle.DashLine))
 
         # Draw path
@@ -101,7 +102,7 @@ class GraphTab(QWidget):
         root.setSpacing(10)
 
         header = QHBoxLayout()
-        header.addWidget(lbl("ÉVOLUTION DU MMR", C_MUTE, 9, True))
+        header.addWidget(lbl(message('MMR HISTORY'), C_MUTE, 9, True))
         header.addStretch()
         
         self._pl_btns = {}

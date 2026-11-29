@@ -1,16 +1,17 @@
-# Généré / compilé
+# Generated and compiled files
 __pycache__/
 *.pyc
 build/
 dist/
 *.exe
 *.zip
+.venv/
 
-# Secrets et jetons (ne jamais publier)
+# Local secrets and tokens
 .env
 .token_store.json
 rl_tokens.json
 raw_*.json
 
-# Notes de check-up internes
+# Internal checkup notes
 CHECKUP_*.md

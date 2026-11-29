@@ -1,4 +1,5 @@
-"""ui/players_overlay.py — Mini overlay joueurs (hotkey F7 par défaut)."""
+"""ui/players_overlay.py — Mini overlay players (default F7 key)."""
+from i18n import bind_text, message, number, tr
 import sys, time, urllib.parse
 from PyQt6.QtGui import QCursor, QColor
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QUrl
@@ -38,9 +39,9 @@ class PlayersOverlayWindow(QMainWindow):
         self._card_lay = QVBoxLayout(self._card)
         self._card_lay.setContentsMargins(10,10,10,10); self._card_lay.setSpacing(4)
         hdr = QHBoxLayout()
-        title = QLabel("JOUEURS")
+        title = bind_text(QLabel(), message('PLAYERS'))
         title.setStyleSheet(f"color:{C_MUTE};font-size:8px;font-weight:700;letter-spacing:1.5px;background:transparent;")
-        hint_lbl = QLabel("clic = tracker")
+        hint_lbl = bind_text(QLabel(), message('Click for profile'))
         hint_lbl.setStyleSheet(f"color:{C_BG3};font-size:7px;background:transparent;")
         close_btn = QPushButton("✕"); close_btn.setFixedSize(16,16)
         close_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -96,7 +97,7 @@ class PlayersOverlayWindow(QMainWindow):
 
     def _refresh_empty(self):
         self._clear_plist()
-        e = QLabel("Aucun match en cours")
+        e = bind_text(QLabel(), message('No match in progress'))
         e.setStyleSheet(f"color:{C_MUTE};font-size:9px;background:transparent;")
         e.setAlignment(Qt.AlignmentFlag.AlignCenter); self._plist.addWidget(e); self.adjustSize()
 
@@ -110,20 +111,22 @@ class PlayersOverlayWindow(QMainWindow):
             return
         self._clear_plist()
         if not players:
-            e = QLabel("Aucun match en cours")
+            e = bind_text(QLabel(), message('No match in progress'))
             e.setStyleSheet(f"color:{C_MUTE};font-size:9px;background:transparent;")
             e.setAlignment(Qt.AlignmentFlag.AlignCenter); self._plist.addWidget(e); self.adjustSize(); return
-        # Un seul snapshot du cache pour tout le rebuild : la propriété recopie
-        # le dict sous verrou, l'appeler par joueur coûtait N copies + N prises
-        # de verrou disputées avec les workers réseau.
+        # Only one snapshot of the cache for the whole rebuild: the
+        # property copy the dict under lock, calling it per player
+        # cost N copies + N locks disputed with the network workers.
         stats_cache = self._sound.ingame_stats_cache if self._sound else {}
         developer_accounts = parse_developer_accounts(
             self._config.get("developer_accounts", "") if self._config else "")
         blues   = [p for p in players if p.get("TeamNum") == 0]
         oranges = [p for p in players if p.get("TeamNum") == 1]
-        for team_name, team_color, team_players in [("🔵  BLUE", C_BLUE, blues), ("🟠  ORANGE", C_ORG, oranges)]:
+        for team_name, team_color, team_players in [
+            (message("🔵  BLUE"), C_BLUE, blues), (message("🟠  ORANGE"), C_ORG, oranges),
+        ]:
             if not team_players: continue
-            tl = QLabel(team_name)
+            tl = bind_text(QLabel(), team_name)
             tl.setStyleSheet(f"color:{team_color};font-size:8px;font-weight:700;letter-spacing:1px;background:transparent;")
             self._plist.addWidget(tl)
             for p in team_players:
@@ -137,8 +140,8 @@ class PlayersOverlayWindow(QMainWindow):
                 entry = stats_cache.get(primary_id)
                 if entry and entry.get("status") == "ok":
                     is_smurf = entry.get("is_smurf", False)
-                smurf_icon = " ⚠️ Smurf?" if is_smurf else ""
-                developer_icon = " ★ DEV CONNU" if account_key(primary_id) in developer_accounts else ""
+                smurf_icon = " " + tr("⚠️ Smurf?") if is_smurf else ""
+                developer_icon = " " + tr("★ KNOWN DEV") if account_key(primary_id) in developer_accounts else ""
                 
                 record_str = ""
                 if self._db:
@@ -148,9 +151,11 @@ class PlayersOverlayWindow(QMainWindow):
                     if vs_total > 0 or with_total > 0:
                         parts = []
                         if vs_total > 0:
-                            parts.append(f"vs:{rec['vs_wins']}V-{rec['vs_losses']}D")
+                            parts.append(tr("vs: {wins}W–{losses}L", wins=number(rec["vs_wins"]),
+                                            losses=number(rec["vs_losses"])))
                         if with_total > 0:
-                            parts.append(f"with:{rec['with_wins']}V-{rec['with_losses']}D")
+                            parts.append(tr("with: {wins}W–{losses}L", wins=number(rec["with_wins"]),
+                                            losses=number(rec["with_losses"])))
                         record_str = f" [{', '.join(parts)}]"
                 
                 pb = QPushButton(name + developer_icon + smurf_icon + record_str)
@@ -158,7 +163,7 @@ class PlayersOverlayWindow(QMainWindow):
                 pb.setStyleSheet(f"QPushButton{{background:transparent;color:{team_color};border:none;text-align:left;font-size:12px;font-weight:700;padding:2px 6px;letter-spacing:0.3px;}}QPushButton:hover{{color:{C_TEXT};background:{C_BG3};border-radius:3px;}}")
                 pb.clicked.connect(lambda _, uid=user_id, pl=platform: self._open_profile(uid, pl))
                 if primary_id:
-                    pb.setToolTip(f"{primary_id}\nClic droit : copier l'identifiant")
+                    bind_text(pb, message("{id}\nRight-click to copy the ID", id=primary_id), "setToolTip")
                     pb.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
                     pb.customContextMenuRequested.connect(
                         lambda _, pid=primary_id: QApplication.clipboard().setText(pid))

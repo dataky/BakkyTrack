@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number, win_loss
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -55,7 +56,7 @@ def hsep(parent=None):
     return s
 
 class _HUDCard(QWidget):
-    """Overlay HUD FPS militaire — 320×130, coins découpés, lignes de scan, style ARMA/DayZ."""
+    """Military HUD FPS Overlay — 320×130, cut corners, scan lines, ARMA/DayZ. style."""
 
     CORNER = 18
 
@@ -72,28 +73,28 @@ class _HUDCard(QWidget):
         root.setContentsMargins(20, 14, 20, 18)
         root.setSpacing(4)
 
-        # Header simplifié (sans icône rang)
+        # Simplified Header (without row icon)
         hdr = QHBoxLayout()
-        title = QLabel("TACTICAL STATS")
+        title = bind_text(QLabel(), message('TACTICAL STATS'))
         title.setStyleSheet(
             "color:rgba(0,230,80,0.6);font-size:7px;letter-spacing:4px;"
             "font-weight:700;background:transparent;")
-        status = QLabel("● ONLINE")
+        status = bind_text(QLabel(), message('● ONLINE'))
         status.setStyleSheet(
             "color:rgba(0,230,80,0.7);font-size:7px;letter-spacing:1px;"
             "font-weight:700;background:transparent;")
         hdr.addWidget(title); hdr.addStretch(); hdr.addWidget(status)
         root.addLayout(hdr)
 
-        # Ligne scan
+        # Scan line
         scan = QFrame(); scan.setFixedHeight(1)
         scan.setStyleSheet("background:rgba(0,230,80,0.3);border:none;")
         root.addWidget(scan)
         root.addSpacing(4)
 
-        # Ligne MMR avec icône rang inline
+        # MMR line with inline row icon
         mmr_row = QHBoxLayout(); mmr_row.setSpacing(6)
-        mmr_lbl = QLabel("▸  RATING")
+        mmr_lbl = bind_text(QLabel(), message('▸  RATING'))
         mmr_lbl.setStyleSheet(
             "color:rgba(0,200,60,0.5);font-size:8px;letter-spacing:1.5px;"
             "font-weight:600;background:transparent;")
@@ -115,10 +116,10 @@ class _HUDCard(QWidget):
         self._vals["mmr_line"] = mmr_val
         root.addLayout(mmr_row)
 
-        # Lignes W/L et STREAK
+        # Win/loss and streak rows
         def row_stat(key, label, color, size=13):
             r = QHBoxLayout(); r.setSpacing(6)
-            lbl_w = QLabel(f"▸  {label}")
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setStyleSheet(
                 "color:rgba(0,200,60,0.5);font-size:8px;letter-spacing:1.5px;"
                 "font-weight:600;background:transparent;")
@@ -130,8 +131,8 @@ class _HUDCard(QWidget):
             self._vals[key] = val_w
             return r
 
-        root.addLayout(row_stat("wl_line",  "W/L",    "#b0ffb0", 13))
-        root.addLayout(row_stat("stk_line", "STREAK", "#00e650", 13))
+        root.addLayout(row_stat("wl_line",  message('▸  W/L'),    "#b0ffb0", 13))
+        root.addLayout(row_stat("stk_line", message('▸  STREAK'), "#00e650", 13))
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -191,13 +192,13 @@ class _HUDCard(QWidget):
         else:
             self._rank_icon.clear()
 
-        mmr_str = str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--")
+        mmr_str = number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--")
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             mmr_str += f"  {sign}{chg}"
         self._vals["mmr_line"].setText(mmr_str)
 
-        self._vals["wl_line"].setText(f"{wins}W  /  {losses}L")
+        self._vals["wl_line"].setText(win_loss(wins, losses))
 
         if sv > 0:
             clr = "#00e650" if st == "win" else "#ff5060"

@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -55,7 +56,7 @@ def hsep(parent=None):
     return s
 
 class _SidebarCard(QWidget):
-    """Overlay sidebar vertical : 108×260, 5 blocs empilés avec barre de winrate."""
+    """Overlay sidebar vertical: 108×260, 5 blocks stacked with winrate bar."""
 
     def __init__(self):
         super().__init__()
@@ -79,7 +80,7 @@ class _SidebarCard(QWidget):
             v.setContentsMargins(12, 6, 12, 6)
             v.setSpacing(1)
 
-            # Valeur (avec icône rang optionnel en ligne)
+            # Value (with optional row icon online)
             val_cont = QWidget()
             val_cont.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             val_cont.setStyleSheet("background:transparent;")
@@ -100,7 +101,7 @@ class _SidebarCard(QWidget):
                 f"color:{val_color};font-size:18px;font-weight:800;background:transparent;")
             val_h.addWidget(val_w)
 
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(160,170,190,0.5);font-size:7px;letter-spacing:2px;"
@@ -123,18 +124,18 @@ class _SidebarCard(QWidget):
         hdr_lay.addWidget(title)
         root.addWidget(hdr)
 
-        # ── Barre winrate ──────────────────────────────────────────────────
+        # ── Win rate bar ──────────────────────────────────────────────────
         self._wr_bar = QWidget()
         self._wr_bar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._wr_bar.setFixedHeight(4)
         root.addWidget(self._wr_bar)
 
-        # ── Blocs stats (MMR avec rang inline) ────────────────────────────
+        # ── Stats (MMR with inline row) ────────────────────────────
         root.addWidget(block("mmr",    "MMR",    "#00cfff", with_rank=True))
-        root.addWidget(block("delta",  "DELTA",  "#aaaaaa"))
-        root.addWidget(block("wins",   "WINS",   "#00e676"))
-        root.addWidget(block("losses", "LOSSES", "#ff3d57"))
-        root.addWidget(block("stk",    "STREAK", "#00e676"))
+        root.addWidget(block("delta",  message('DELTA'),  "#aaaaaa"))
+        root.addWidget(block("wins",   message('WINS'),   "#00e676"))
+        root.addWidget(block("losses", message('LOSSES'), "#ff3d57"))
+        root.addWidget(block("stk",    message('STREAK'), "#00e676"))
         root.addStretch()
 
     def paintEvent(self, event):
@@ -147,11 +148,11 @@ class _SidebarCard(QWidget):
         p.drawRoundedRect(0, 0, w, h, 8, 8)
 
         colors = [
-            QColor(0, 40, 60, 50),   # mmr — cyan teinté
+            QColor(0, 40, 60, 50),   # mmr — tinted cyan
             QColor(20, 20, 35, 40),  # delta — neutre
-            QColor(0, 60, 30, 50),   # wins — vert
-            QColor(60, 10, 15, 50),  # losses — rouge
-            QColor(0, 60, 30, 40),   # stk — vert
+            QColor(0, 60, 30, 50),   # Wins — green
+            QColor(60, 10, 15, 50),  # Losses — red
+            QColor(0, 60, 30, 40),   # stk — green
         ]
         block_h = 46
         y_start = 30  # header 26 + winrate 4
@@ -159,7 +160,7 @@ class _SidebarCard(QWidget):
             p.setBrush(QBrush(c))
             p.drawRect(QRectF(0, y_start + i * (block_h + 1), w, block_h))
 
-        # Barre winrate
+        # Win rate bar
         bar_y = 26
         win_w = max(0, min(w, int(w * self._winrate)))
         if win_w > 0:
@@ -208,7 +209,7 @@ class _SidebarCard(QWidget):
             self._rank_icon.clear()
 
         self._vals["mmr"].setText(
-            str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+            number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -220,8 +221,8 @@ class _SidebarCard(QWidget):
             self._vals["delta"].setStyleSheet(
                 "color:#555;font-size:18px;font-weight:800;background:transparent;")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")

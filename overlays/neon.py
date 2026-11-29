@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -43,7 +44,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -54,7 +55,7 @@ def hsep(parent=None):
     return s
 
 class _NeonCard(QWidget):
-    """Overlay neon cyberpunk : 260×140, halo coloré, bordures lumineuses."""
+    """Overlay neon cyberpunk: 260×140, colorful halo, bright borders."""
 
     def __init__(self):
         super().__init__()
@@ -78,11 +79,11 @@ class _NeonCard(QWidget):
             "font-weight:700;background:transparent;")
         root.addWidget(title)
 
-        # ── MMR grande valeur ───────────────────────────────────────────────
+        # ── MMR high value ───────────────────────────────────────────────
         mmr_row = QHBoxLayout()
         mmr_row.setSpacing(6)
         
-        # Icône de rang
+        # Icon of rank
         self._rank_icon = QLabel()
         self._rank_icon.setFixedSize(36, 36)
         self._rank_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -106,7 +107,7 @@ class _NeonCard(QWidget):
         self._vals["mmr"]   = v_mmr
         self._vals["delta"] = v_delta
 
-        # ── Séparateur ligne lumineuse ──────────────────────────────────────
+        # ── Separator light line ──────────────────────────────────────
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.HLine)
         sep.setFixedHeight(1)
@@ -128,7 +129,7 @@ class _NeonCard(QWidget):
             val_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             val_w.setStyleSheet(
                 f"color:{color};font-size:18px;font-weight:800;background:transparent;")
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_w.setStyleSheet(
                 "color:rgba(150,160,180,0.5);font-size:7px;letter-spacing:2px;"
@@ -145,11 +146,11 @@ class _NeonCard(QWidget):
             s.setStyleSheet("background:rgba(0,207,255,0.18);border:none;")
             return s
 
-        cols.addWidget(col("wins",   "VICTOIRES", "#00e676"))
+        cols.addWidget(col("wins",   message('WINS'), "#00e676"))
         cols.addWidget(vsep_neon())
-        cols.addWidget(col("losses", "DÉFAITES",  "#ff3d57"))
+        cols.addWidget(col("losses", message('LOSSES'),  "#ff3d57"))
         cols.addWidget(vsep_neon())
-        cols.addWidget(col("stk",    "STREAK",    "#00e676"))
+        cols.addWidget(col("stk",    message('STREAK'),    "#00e676"))
         root.addLayout(cols)
 
     def paintEvent(self, event):
@@ -157,26 +158,26 @@ class _NeonCard(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
 
-        # Fond sombre quasi-opaque
+        # Nearly opaque dark background
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(8, 10, 18, 230)))
         p.drawRoundedRect(0, 0, w, h, 8, 8)
 
-        # Halo cyan centré
+        # Halo cyan centered
         halo = QRadialGradient(w / 2, h * 0.35, w * 0.55)
         halo.setColorAt(0.0, QColor(0, 207, 255, 22))
         halo.setColorAt(1.0, QColor(0, 207, 255, 0))
         p.setBrush(QBrush(halo))
         p.drawRect(0, 0, w, h)
 
-        # Bordure neon cyan
+        # Cyan neon border
         pen = QPen(QColor(0, 207, 255, 80))
         pen.setWidth(1)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
 
-        # Accent de winrate en haut (liseré 3px)
+        # Winrate Accent at the top (read 3px)
         win_w = max(0, min(w, int(w * self._winrate)))
         p.setPen(Qt.PenStyle.NoPen)
         if win_w > 0:
@@ -205,14 +206,14 @@ class _NeonCard(QWidget):
         self._winrate = (wins / total) if total > 0 else 0.5
         self.update()
         
-        # Icône de rang
+        # Icon of rank
         pm = _get_rank_pixmap(d.get("tier_id", 0), 36)
         if pm:
             self._rank_icon.setPixmap(pm)
         else:
             self._rank_icon.clear()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else ("" if mmr_mode == "delta" else "--"))
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -222,8 +223,8 @@ class _NeonCard(QWidget):
         else:
             self._vals["delta"].setText("")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")

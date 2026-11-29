@@ -1,4 +1,5 @@
-"""Auto-généré — overlay plugin pour RL Tracker."""
+"""Self-generated — overlay plugin for RL Tracker."""
+from i18n import bind_text, message, number
 import sys, os
 from PyQt6.QtCore    import Qt, QTimer, QRectF, QByteArray, QPointF
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QStackedWidget
@@ -44,7 +45,7 @@ SVG_BACKGROUNDS = {n: _load_svg(n) for n in ["rl_classic","victory","defeat","ne
 
 def lbl(text, color=C_MUTE, size=9, bold=False, parent=None):
     from PyQt6.QtWidgets import QLabel
-    w = QLabel(text, parent)
+    w = bind_text(QLabel(parent), text)
     w.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{'700' if bold else '400'};"
                     "background:transparent;letter-spacing:1px;")
     return w
@@ -55,7 +56,7 @@ def hsep(parent=None):
     return s
 
 class _PillCard(QWidget):
-    """Overlay pill ultra-compact : barre horizontale fine 360×36."""
+    """Ultra-compact Pill overlay with a thin 360×36 horizontal bar."""
 
     def __init__(self):
         super().__init__()
@@ -70,7 +71,7 @@ class _PillCard(QWidget):
         lay.setContentsMargins(12, 0, 12, 0)
         lay.setSpacing(0)
 
-        # Icône rang (20px — intégré naturellement au début)
+        # Range icon (20px — naturally integrated at the beginning)
         self._rank_icon = QLabel()
         self._rank_icon.setFixedSize(22, 22)
         self._rank_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -88,7 +89,7 @@ class _PillCard(QWidget):
             w.setStyleSheet("background:transparent;")
             h = QHBoxLayout(w)
             h.setContentsMargins(8, 0, 8, 0); h.setSpacing(4)
-            lbl_w = QLabel(label)
+            lbl_w = bind_text(QLabel(), label)
             lbl_w.setStyleSheet(
                 "color:rgba(160,170,190,0.55);font-size:8px;"
                 "letter-spacing:1.5px;font-weight:600;background:transparent;")
@@ -104,11 +105,11 @@ class _PillCard(QWidget):
         lay.addWidget(dot())
         lay.addWidget(seg("delta",  "±",    "#aaaaaa"))
         lay.addWidget(dot())
-        lay.addWidget(seg("wins",   "W",    "#00e676"))
+        lay.addWidget(seg("wins",   message('W'),    "#00e676"))
         lay.addWidget(dot())
-        lay.addWidget(seg("losses", "L",    "#ff3d57"))
+        lay.addWidget(seg("losses", message('L'),    "#ff3d57"))
         lay.addWidget(dot())
-        lay.addWidget(seg("stk",    "STK",  "#00e676"))
+        lay.addWidget(seg("stk",    message('STK'),  "#00e676"))
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -157,7 +158,7 @@ class _PillCard(QWidget):
         else:
             self._rank_icon.clear()
 
-        self._vals["mmr"].setText(str(mmr) if mmr and mmr_mode != "delta" else "")
+        self._vals["mmr"].setText(number(mmr) if mmr and mmr_mode != "delta" else "")
         if chg and mmr_mode != "mmr":
             sign = "+" if chg > 0 else ""
             clr  = "#00e676" if chg > 0 else "#ff3d57"
@@ -167,8 +168,8 @@ class _PillCard(QWidget):
         else:
             self._vals["delta"].setText("")
 
-        self._vals["wins"].setText(str(wins))
-        self._vals["losses"].setText(str(losses))
+        self._vals["wins"].setText(number(wins))
+        self._vals["losses"].setText(number(losses))
         if sv > 0:
             clr = "#00e676" if st == "win" else "#ff3d57"
             self._vals["stk"].setText(f"{'+'if st=='win'else'-'}{sv}")

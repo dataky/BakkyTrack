@@ -2,6 +2,12 @@
 
 All notable changes to BakkyTrack are documented in this file.
 
+## Unreleased
+
+- Added immediate English, German and French language switching with system-language detection and English fallback.
+- Localized desktop and browser overlays and added Qt catalog tooling and multilingual Windows setup.
+- The README translations preserve the original author's content and intended meaning without unrelated editorial or functional changes.
+
 ## [2.5.8] — 2026-10-13
 
 - Départ d'un match sans gagnant confirmé par le jeu : le score au moment du départ décide. Mené = victoire, derrière = défaite, égalité = rien n'est compté.

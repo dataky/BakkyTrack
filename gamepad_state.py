@@ -1,47 +1,47 @@
 # gamepad_state.py
 #
-# IMPORTANT — intégration avec un overlay / boucle pygame existante :
+# IMPORTANT — integration with an existing overlay / pygame loop:
 #
-#   Dans ta boucle principale, appelle UNE FOIS par frame :
-#       gamepad_state.pump()          ← met à jour l'état pygame (fallback joystick)
-#   Puis autant de fois que tu veux :
+#   In your main loop, call ONE TIME per frame:
+#       gamepad_state.pump() ← updates the pygame state (fallback joystick)
+#   Then as many times as you want:
 #       st = gamepad_state.get_gamepad_state()
 #
 #   Si tu utilises uniquement le backend dualsense-controller (DualSense PS5),
-#   pump() n'est pas nécessaire — la lib tourne dans son propre thread.
+#   pump() is not necessary — the lib rotates in its own thread.
 #
-#   Si tu as déjà pygame.event.get() ou pygame.event.pump() dans ta boucle,
-#   tu n'as PAS besoin d'appeler gamepad_state.pump() en plus.
+#   If you already have pygame.event.get() or pygame.event.pump() in your
+#   loop, you don't need to call gamepad_state.pump() in addition.
 
 import ctypes, sys, os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-# NOTE : ne PAS mettre SDL_AUDIODRIVER=dummy ici — pygame.mixer (services/sound.py)
-# hériterait du driver muet et tous les sons d'alerte deviendraient silencieux.
+# NOTE: Do NOT put SDL_AUDIODRIVER=dummy here — pygame.mixer (services/sound.py)
+# would inherit the mute driver and all the warning sounds would become silent.
 
-# ── 0. dualsense-controller (PS5 DualSense natif — priorité maximale) ────────
+# ── 0. dualsense-controller (PS5 DualSense native — maximum priority) ────────
 #
 #   pip install dualsense-controller
 #
-#   Ce backend lit directement le HID USB/Bluetooth de la DualSense sans
-#   passer par XInput ni SDL2. Il fonctionne sur Windows, macOS et Linux
-#   (udev rules requises sur Linux : voir README du projet).
+#   This backend reads directly the HID USB/Bluetooth of the DualSense without
+#   bypasses XInput and SDL2. It works on Windows, macOS, and Linux
+#   (udev rules required on Linux: see README of the project).
 #
-#   Mapping utilisé : Mapping.NORMALIZED
-#       sticks   → float  -1.0 .. 1.0   (Y déjà inversé par la lib)
+#   Mapping used : Mapping.NORMALIZED
+#       sticks → float -1.0 .. 1.0 (Y already reversed by lib)
 #       triggers → float   0.0 .. 1.0
-#       boutons  → bool    .pressed
+#       buttons → bool .pressed
 #
-#   La lib tourne dans un thread interne ; on lit juste la dernière valeur
-#   disponible à chaque frame — aucun appel bloquant.
+#   The lib runs in an internal thread; you just read the
+#   last value available at each frame — no blocking call.
 
 try:
     from dualsense_controller import DualSenseController as _DSC
     from dualsense_controller.api.DualSenseController import Mapping as _DSCMapping
     _HAS_DSC = True
 except (ImportError, OSError):
-    # ImportError : dualsense-controller pas installé
-    # OSError     : hidapi DLL/SO introuvable (pip install hidapi)
+    # ImportError: dualsense-controller not installed
+    # OSError     : hidapi shared library missing (pip install hidapi)
     _DSC = _DSCMapping = None
     _HAS_DSC = False
 
@@ -81,7 +81,7 @@ def _dsc_scan_worker():
         _dsc_is_scanning = False
 
 def _dsc_init() -> bool:
-    """Tente d'activer la DualSense via dualsense-controller. Idempotent et bridé dans le temps."""
+    """Tent to activate DualSense via dualsense-controller. Samepotent and restrained in time."""
     global _dsc_instance, _dsc_active, _dsc_last_scan_time, _dsc_is_scanning
     if not _HAS_DSC:
         return False
@@ -103,12 +103,12 @@ def _dsc_init() -> bool:
 
 def _poll_dualsense() -> "XINPUT_STATE | None":
     """
-    Lit l'état courant de la DualSense via dualsense-controller et le
-    retourne sous forme de XINPUT_STATE normalisé.
+    Reads the current condition of the DualSense via
+    dualsense-controller and returns it as standard XINPUT_STATE.
 
-    Les sticks sont en float -1..1 (NORMALIZED) → convertis en int16.
-    Les triggers sont en float 0..1 → convertis en uint8.
-    Le Y des sticks est déjà inversé par la lib (haut = positif).
+    Sticks are in float -1..1 (NORMALIZED) → converted to int16.
+    The triggers are in float 0..1 → converted to uint8.
+    The stick Y is already reversed by the lib (high = positive).
     """
     if not _dsc_init():
         return None
@@ -119,14 +119,14 @@ def _poll_dualsense() -> "XINPUT_STATE | None":
         st = XINPUT_STATE()
         gp = st.Gamepad
 
-        # ── Boutons face ──────────────────────────────────────────────
+        # ── Buttons face ──────────────────────────────────────────────
         w = 0
         if dc.btn_cross.pressed:    w |= 0x1000  # A
         if dc.btn_circle.pressed:   w |= 0x2000  # B
         if dc.btn_square.pressed:   w |= 0x4000  # X
         if dc.btn_triangle.pressed: w |= 0x8000  # Y
 
-        # ── Boutons épaules ───────────────────────────────────────────
+        # ── Shoulder buttons ───────────────────────────────────────────
         if dc.btn_l1.pressed:       w |= 0x0100  # LB
         if dc.btn_r1.pressed:       w |= 0x0200  # RB
 
@@ -134,7 +134,7 @@ def _poll_dualsense() -> "XINPUT_STATE | None":
         if dc.btn_l3.pressed:       w |= 0x0040  # L3
         if dc.btn_r3.pressed:       w |= 0x0080  # R3
 
-        # ── Boutons système ───────────────────────────────────────────
+        # ── System buttons ───────────────────────────────────────────
         if dc.btn_create.pressed:   w |= 0x0020  # Create/Share → Back
         if dc.btn_options.pressed:  w |= 0x0010  # Options      → Start
         if dc.btn_ps.pressed:       w |= 0x0400  # PS Logo      → Guide
@@ -152,16 +152,16 @@ def _poll_dualsense() -> "XINPUT_STATE | None":
             return int(max(-32768, min(32767, v * 32767)))
 
         lx = dc.left_stick_x.value  or 0.0
-        ly = dc.left_stick_y.value  or 0.0   # déjà "haut = positif" en NORMALIZED
+        ly = dc.left_stick_y.value  or 0.0   # already "high = positive" in NORMALIZED
         rx = dc.right_stick_x.value or 0.0
         ry = dc.right_stick_y.value or 0.0
 
         gp.sThumbLX =  _stick(lx)
-        gp.sThumbLY =  _stick(ly)   # pas de réinversion : NORMALIZED le fait
+        gp.sThumbLY =  _stick(ly)   # No reinversion: NORMALIZED does it
         gp.sThumbRX =  _stick(rx)
         gp.sThumbRY =  _stick(ry)
 
-        # ── Gâchettes analogiques (NORMALIZED : 0.0 .. 1.0) ──────────
+        # ── Analog triggers (NORMALIZED: 0.0 .. 1.0) ──────────
         def _trig(v: float) -> int:
             return int(max(0, min(255, (v or 0.0) * 255)))
 
@@ -172,15 +172,15 @@ def _poll_dualsense() -> "XINPUT_STATE | None":
         return st
 
     except Exception:
-        # Connexion perdue : on réinitialise au prochain appel
+        # Lost connection: reset to next call
         global _dsc_active
         _dsc_active = False
         return None
 
 def dsc_set_lightbar(r: int, g: int, b: int) -> None:
     """
-    Change la couleur de la lightbar de la DualSense (0-255 par canal).
-    N'a aucun effet si la manette n'est pas connectée via ce backend.
+    Change the colour of the lightbar of the DualSense (0-255 per channel).
+    Has no effect if the controller is not connected via this backend.
     """
     if _dsc_instance is not None and _dsc_instance.is_active:
         try:
@@ -190,8 +190,8 @@ def dsc_set_lightbar(r: int, g: int, b: int) -> None:
 
 def dsc_set_rumble(left: int, right: int) -> None:
     """
-    Déclenche un retour haptique (0-255 par moteur).
-    N'a aucun effet si la manette n'est pas connectée via ce backend.
+    Trigger a haptic return (0-255 per engine).
+    Has no effect if the controller is not connected via this backend.
     """
     if _dsc_instance is not None and _dsc_instance.is_active:
         try:
@@ -241,16 +241,16 @@ def _poll_xinput(user_index=0):
 try:
     import pygame as _pg
     # N'initialiser QUE display (dummy) + joystick.
-    # _pg.init() initialisait aussi le mixer — avec SDL_AUDIODRIVER=dummy à l'époque,
-    # ce qui rendait tous les sons de l'app muets. Le mixer est initialisé par
-    # services/sound.py au premier son joué, avec le vrai driver audio.
+    # _pg.init() also initialized the mixer — with SDL_AUDIODRIVER=dummy at the
+    # time, which made all the sounds of the app mute. The mixer was initialized
+    # by services/sound.py at the first sound, with the real audio driver.
     _HAS_PG = True
 except Exception:
     _pg = None
     _HAS_PG = False
 
 _last_pump_time = 0.0
-_PUMP_MIN_INTERVAL_S = 0.010  # au plus une pompe SDL toutes les 10ms
+_PUMP_MIN_INTERVAL_S = 0.010  # not more than one SDL pump every 10m
 _pg_initialized = False
 
 
@@ -267,7 +267,7 @@ def _ensure_pygame():
 
 
 def _pump_locked():
-    """Pompe les événements SDL. À appeler UNIQUEMENT en détenant _cache_lock."""
+    """Pumps SDL events. To be called ONLY by holding _cache_lock."""
     global _last_pump_time
     if not _ensure_pygame():
         return
@@ -288,15 +288,15 @@ def _pump_locked():
 
 def pump():
     """
-    Met à jour l'état pygame des manettes (fallback joystick brut).
+    Updates the pygame state of the controllers (falback joystick raw).
 
-    Thread-safe : la pompe SDL est sérialisée avec les polls manette via
-    _cache_lock — SDL n'est pas thread-safe et des appels concurrents
-    (overlay manette sur le thread GUI + boucle hotkey en arrière-plan)
-    provoquaient des freezes dépendants de la machine/du driver.
+    Thread-safe: SDL pump is serialized with controllers via
+    _cache_lock — SDL is not thread-safe and competing calls
+    (overlay controller on the GUI thread + hotkey loop in the background)
+    caused freezes on some machines or drivers.
 
-    Appel devenu optionnel : get_gamepad_state() pompe déjà lui-même
-    quand le backend pygame est utilisé.
+    Call became optional: get_gamepad_state() pumpes
+    already itself when the backend pygame is used.
     """
     get_gamepad_state()
 
@@ -305,13 +305,13 @@ def pump():
 # Mappings officiels pygame.joystick (source : docs pygame v2.6) :
 #
 # ┌─────────────────────────────────────────────────────────────────────┐
-# │  DualShock 4 — 6 axes, 16 boutons (reconnu "PS4 Controller")       │
+# Promotional │ DualShock 4 — 6 axes, 16 buttons (recognized "PS4 Controller") │
 # │  Btn  0=Cross  1=Circle  2=Square  3=Triangle                       │
 # │  Btn  4=Share  5=PS  6=Options  7=L3  8=R3  9=L1  10=R1            │
 # │  Btn 11=D↑  12=D↓  13=D←  14=D→  15=Touchpad                      │
 # │  Axe  0=LX  1=LY  2=RX  3=RY  4=L2  5=R2                          │
 # ├─────────────────────────────────────────────────────────────────────┤
-# │  DualSense — 6 axes, 13 boutons, 1 hat (D-pad via hat 0)           │
+# Promotional │ DualSense — 6 axes, 13 buttons, 1 hat (D-pad via hat 0) │
 # │  Btn  0=Cross  1=Circle  2=Square  3=Triangle                       │
 # │  Btn  4=L1  5=R1  6=L2(digital)  7=R2(digital)                     │
 # │  Btn  8=Share  9=Options  10=PS  11=L3  12=R3                      │
@@ -352,8 +352,8 @@ def _get_joy_fb():
 
 def _norm_trig(v):
     """
-    Normalise une valeur de gâchette en [0, 1].
-    SDL2 joystick reporte les gâchettes PS en [-1, 1] (repos = -1).
+    Normalizes a trigger value in [0, 1].
+    SDL2 joystick reports PS triggers in [-1, 1] (rest = -1).
     """
     if v < 0.0:
         return (v + 1.0) / 2.0
@@ -361,8 +361,8 @@ def _norm_trig(v):
 
 def _poll_fallback():
     """
-    Fallback joystick brut avec mappings corrects DS4 et DualSense.
-    Mappings basés sur la documentation officielle pygame v2.6.
+    Fallback joystick raw with correct mappings DS4 and DualSense.
+    Mappings based on the official pygame v2.6 documentation.
     """
     joy = _get_joy_fb()
     if joy is None:
@@ -377,9 +377,9 @@ def _poll_fallback():
     if not is_ps:
         return None
 
-    # Détection DS4 vs DS5 :
-    # Le DualSense se présente comme "Sony Interactive Entertainment Wireless Controller"
-    # ou contient "dualsense". Le DS4 se présente comme "PS4 Controller" ou "Wireless Controller".
+    # DS4 vs DS5 detection:
+    # The DualSense presents itself as "Sony Interactive Entertainment Wireless Controller" or
+    # contains "dualsense". The DS4 is presented as "PS4 Controller" or "Wireless Controller".
     is_ds5 = "dualsense" in name or ("wireless controller" in name and joy.get_numbuttons() <= 13)
 
     nb  = joy.get_numbuttons()
@@ -387,18 +387,18 @@ def _poll_fallback():
 
     if is_ds5:
         # ── DualSense (PS5) via SDL2/pygame ──────────────────────────
-        # Mapping corrigé d'après comportement réel SDL2 :
+        # Mapping corrected based on actual SDL2 behavior:
         #   Btn  0 = Croix      Btn  1 = Rond
-        #   Btn  2 = Carré      Btn  3 = Triangle
+        #   Btn 2 = Square Btn 3 = Triangle
         #   Btn  4 = Create     Btn  5 = PS Logo
         #   Btn  6 = Options    Btn  7 = L3
         #   Btn  8 = R3         Btn  9 = L1
         #   Btn 10 = R1         Btn 11..14 = D-Pad ↑↓←→
-        #   Hat  0 = D-Pad (certains drivers — conservé en complément)
+        #   Hat 0 = D-Pad (some drivers — kept as a complement)
         DS5_BUTTON_MAP = {
             0:  0x1000,  # Croix     → A
             1:  0x2000,  # Rond      → B
-            2:  0x4000,  # Carré     → X
+            2:  0x4000,  # Square → X
             3:  0x8000,  # Triangle  → Y
             4:  0x0020,  # Create    → Back
             5:  0x0400,  # PS Logo   → Guide
@@ -411,13 +411,13 @@ def _poll_fallback():
             12: 0x0002,  # D-Pad ↓
             13: 0x0004,  # D-Pad ←
             14: 0x0008,  # D-Pad →
-            # 6=L2 digital, 7=R2 digital ignorés → gérés via axes 4/5
+            # 6=L2 digital, 7=R2 digital ignored → managed via 4/5 axes
         }
         for idx, mask in DS5_BUTTON_MAP.items():
             if idx < nb and joy.get_button(idx):
                 w |= mask
 
-        # D-pad via hat en complément (si les boutons 11-14 absents)
+        # D-pad via hat in addition (if buttons 11-14 absent)
         if joy.get_numhats() > 0 and not (w & 0x000F):
             hx, hy = joy.get_hat(0)
             if hy ==  1: w |= 0x0001  # up
@@ -427,32 +427,32 @@ def _poll_fallback():
 
     else:
         # ── DualShock 4 (PS4) ────────────────────────────────────────
-        # 16 boutons, D-pad en boutons 11-14 (et parfois aussi via hat)
+        # 16 buttons, D-pad in 11-14 buttons (and sometimes also via hat)
         DS4_BUTTON_MAP = {
             0:  0x1000,  # Cross     → A
             1:  0x2000,  # Circle    → B
             2:  0x4000,  # Square    → X
             3:  0x8000,  # Triangle  → Y
-            4:  0x0020,  # Share     → Back     ← DS4: Share=4 (pas L1 !)
+            4:  0x0020,  # Share → Back ← DS4: Share=4 (not L1!)
             5:  0x0400,  # PS Logo   → Guide    ← DS4: PS=5
             6:  0x0010,  # Options   → Start    ← DS4: Options=6
             7:  0x0040,  # L3        → L3       ← DS4: L3=7
             8:  0x0080,  # R3        → R3       ← DS4: R3=8
             9:  0x0100,  # L1        → LB       ← DS4: L1=9
             10: 0x0200,  # R1        → RB       ← DS4: R1=10
-            11: 0x0001,  # D-Pad ↑              ← DS4: D-pad en boutons 11-14
+            11: 0x0001,  # D-Pad ↑ ← DS4: D-pad in buttons 11-14
             12: 0x0002,  # D-Pad ↓
             13: 0x0004,  # D-Pad ←
             14: 0x0008,  # D-Pad →
-            15: 0x0000,  # Touchpad  → Ignoré
+            15: 0x0000,  # Touchpad → Ignored
         }
         for idx, mask in DS4_BUTTON_MAP.items():
             if idx < nb and joy.get_button(idx):
                 w |= mask
 
-        # Note : sur DS4, le D-pad est en boutons 11-14 (déjà dans le map ci-dessus).
-        # Certains vieux drivers l'exposent aussi via hat(0) — on garde la détection hat
-        # en complément, mais seulement si aucune direction n'est déjà détectée.
+        # Note: on DS4, the D-pad is in buttons 11-14 (already in the map above).
+        # Some old drivers also expose it via hat(0) — Hat detection is kept
+        # as a complement, but only if no direction is already detected.
         if joy.get_numhats() > 0 and not (w & 0x000F):
             hx, hy = joy.get_hat(0)
             if hy ==  1: w |= 0x0001
@@ -471,13 +471,13 @@ def _poll_fallback():
         return joy.get_axis(i) if i < num_axes else 0.0
 
     gp.sThumbLX = int(max(-32768, min(32767,  ax(0) * 32767)))
-    gp.sThumbLY = int(max(-32768, min(32767, -ax(1) * 32767)))  # Y inversé
+    gp.sThumbLY = int(max(-32768, min(32767, -ax(1) * 32767)))  # Inverted Y
 
     gp.sThumbRX = int(max(-32768, min(32767,  ax(2) * 32767)))
-    gp.sThumbRY = int(max(-32768, min(32767, -ax(3) * 32767)))  # Y inversé
+    gp.sThumbRY = int(max(-32768, min(32767, -ax(3) * 32767)))  # Inverted Y
 
-    # Gâchettes : axes 4 (L2) et 5 (R2)
-    # SDL2 joystick les reporte en [-1, 1] avec -1 = relâché, 1 = enfoncé à fond
+    # Pickles: axes 4 (L2) and 5 (R2)
+    # SDL2 joystick reports them to [-1, 1] with -1 = released, 1 = deep down
     lt_val = _norm_trig(ax(4)) if num_axes > 4 else 0.0
     rt_val = _norm_trig(ax(5)) if num_axes > 5 else 0.0
     gp.bLeftTrigger  = int(max(0, min(255, lt_val * 255)))
@@ -490,38 +490,38 @@ def _poll_fallback():
 
 _active_backend = -1  # -1 = none, 0 = dualsense, 1 = xinput, 2 = fallback
 
-# ── Cache partagé avec TTL pour éviter les appels XInput/SDL concurrents ─────
+# ── Cache shared with TTL to avoid competing XInput/SDL calls ─────
 # Plusieurs composants (controller overlay, overlay_hold_loop, hotkey_loop)
-# appelaient get_gamepad_state() simultanément depuis des threads différents,
-# multipliant les appels à XInputGetState() — API partagée avec Rocket League,
-# ce qui provoquait des micro-stalls / freezes dans le jeu.
-# Le cache TTL garantit qu'un seul appel physique est fait par tranche de 30ms.
+# Called get_gamepad_state() simultaneously from different
+# threads, multiplying calls to XInputGetState() — API shared
+# with Rocket League, causing micro-stalls/freezes in the game.
+# The TTL cache guarantees that only one physical call is made in 30ms.
 _cached_state      = None
 _cached_state_time = 0.0
-_CACHE_TTL_S       = 0.030  # 30ms — adapté à un poll de 20Hz (50ms)
+_CACHE_TTL_S       = 0.030  # 30ms — suitable for a 20Hz (50ms) poll
 _cache_lock        = threading.Lock()
 
 def get_gamepad_state(user_index=0):
     """
-    Retourne XINPUT_STATE ou None si aucune manette connectée.
+    Returns XINPUT_STATE or None if no controller is connected.
 
-    Ordre de priorité des backends :
+    Backend Order of Priority:
       0. dualsense-controller  — DualSense PS5 via HID natif (pip install dualsense-controller)
-      1. XInput                — Windows uniquement, toutes manettes XInput
+      1. XInput — Windows only, all XInput controllers
       2. Joystick brut pygame  — fallback PS4/PS5 via pygame.joystick
 
-    Une fois qu'une manette est trouvée, on ne cherche plus sur les autres backends.
-    Le résultat est mis en cache 30ms pour éviter les appels concurrents depuis
+    Once a controller is found, we don't look for the other backends anymore.
+    The result is cached 30ms to avoid competing calls since
     plusieurs threads (controller overlay + hotkey loop + overlay hold loop).
     """
     return _reader.get(user_index)[0]
 
 
 def _get_gamepad_state_raw(user_index=0):
-    """Poll réel de la manette — appelé uniquement depuis get_gamepad_state()."""
+    """Real controller poll — only called from get_gamepad_state()."""
     global _active_backend
 
-    # ── Fast path si un backend est déjà actif ──
+    # ── Fast path if a backend is already active ──
     if _active_backend == 0:
         st = _poll_dualsense()
         if st is not None: return st
@@ -560,7 +560,7 @@ def _get_gamepad_state_raw(user_index=0):
 
 def _detected_controller_type_raw() -> str:
     """
-    Retourne 'ps5', 'ps4' ou 'xbox' selon la manette active.
+    Returns 'ps5', 'ps4' or 'xbox' according to the active controller.
     """
     global _active_backend
     if _active_backend == 0:
@@ -614,9 +614,9 @@ def shutdown():
 def print_raw_state():
     import time
     if not _HAS_PG and not _HAS_DSC:
-        print("Aucun backend disponible (pygame et dualsense-controller manquants).")
+        print("No backend available (pygame and dualsense-controller are missing).")
         return
-    print("En attente d'une manette… (Ctrl+C pour quitter)\n")
+    print("Waiting for a controller… (Ctrl+C to quit)\n")
     last_name = None
     while True:
         pump()
@@ -651,16 +651,16 @@ def print_raw_state():
                     "LT": round(dc.left_trigger.value or 0, 3),
                     "RT": round(dc.right_trigger.value or 0, 3),
                 }
-                print(f"\rAppuyés={pressed}  Axes={axes}   ", end="", flush=True)
+                print(f"\rPressed={pressed}  Axes={axes}   ", end="", flush=True)
             except Exception as e:
-                print(f"\r[erreur lecture DualSense: {e}]", end="", flush=True)
+                print(f"\r[DualSense read error: {e}]", end="", flush=True)
             time.sleep(0.05)
             continue
 
         # ── Backend 1/2 : XInput / joystick brut ──────────────────────
         joy = _get_joy_fb()
         if joy is None:
-            print("\r[aucune manette]", end="", flush=True)
+            print("\r[no controller]", end="", flush=True)
             time.sleep(0.2)
             continue
 
